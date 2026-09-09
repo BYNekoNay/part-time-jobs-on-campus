@@ -415,7 +415,8 @@ public class JobServiceImpl implements JobService {
                         new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<
                                 com.campus.workstudy.modules.application.entity.Application>()
                                 .eq(com.campus.workstudy.modules.application.entity.Application::getStudentId, studentId)
-                                .in(com.campus.workstudy.modules.application.entity.Application::getJobId, jobIds))
+                                .in(com.campus.workstudy.modules.application.entity.Application::getJobId, jobIds)
+                                .orderByDesc(com.campus.workstudy.modules.application.entity.Application::getId))
                 .stream().collect(Collectors.toMap(
                         com.campus.workstudy.modules.application.entity.Application::getJobId,
                         com.campus.workstudy.modules.application.entity.Application::getStatus,

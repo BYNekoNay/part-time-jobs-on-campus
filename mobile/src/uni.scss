@@ -1,0 +1,30 @@
+/* uni-app 全局 scss 变量（自动注入所有 scss 编译） */
+
+/* 香芋·奶甜 设计系统 */
+$primary: #AE96DC;
+$primary-deep: #7B63B8;
+$primary-soft: #F0EBFA;
+$primary-soft-2: #F7F4FC;
+$cream: #E7C783;
+$cream-deep: #C9A35C;
+$vine: #6FA383;
+$ink: #4A3F5C;
+$ink-2: #5D5076;
+$bg-page: #FDFBF9;
+$card-bg: #FFFFFF;
+
+/* 语义色 */
+$success: #6FA383;
+$warning: #D9A94E;
+$danger: #E2706A;
+$info: #8B839B;
+
+/* 圆角 */
+$radius-sm: 8rpx;
+$radius-base: 12rpx;
+$radius-round: 24rpx;
+$radius-card: 18rpx;
+
+/* 阴影 */
+$shadow-sm: 0 4rpx 24rpx rgba(90, 70, 140, 0.06);
+$shadow-md: 0 8rpx 40rpx rgba(90, 70, 140, 0.10);

@@ -1,0 +1,18 @@
+{
+  "name": "高校勤工助学管理系统",
+  "appid": "",
+  "description": "高校勤工助学管理系统移动端（uni-app H5）",
+  "versionName": "1.2.0",
+  "versionCode": "120",
+  "transformPx": false,
+  "h5": {
+    "title": "高校勤工助学管理系统",
+    "router": {
+      "mode": "hash",
+      "base": "/m/"
+    },
+    "devServer": {
+      "port": 5176
+    }
+  }
+}
