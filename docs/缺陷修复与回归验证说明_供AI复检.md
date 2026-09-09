@@ -30,8 +30,9 @@
 | 18:20 | 追加修复"岗位状态可见性漏洞"后，后端二次重启（当前运行版本） |
 | ~18:30 | 保证金存量脏数据修正（SQL） |
 | ~18:35 | 修复代码提交并推送 Gitee（`d487d0a`） |
+| 18:59 | 第二轮修复（工资发放凭证号类型）部署：后端重启、前端更新；提交 `d5d4290` |
 
-> 复检前请确认：后端进程启动时间应晚于 18:20，前端 index.html 时间为 18:15。
+> 复检前请确认：后端进程启动时间应晚于 18:59，前端 index.html 时间为 18:59。
 
 ---
 
@@ -140,6 +141,41 @@ UPDATE work_deposit_record SET balance=348.50 WHERE id=6 AND employer_id=1;
 **修复方案**：新增 `covered(WorkWorkhour, WorkSalarySettlement)` 周期包含判断（工时周期落在某张非"提交中"结算单周期内则排除），汇总时过滤。
 
 **验证证据**：代码级修复，已打包部署；建议复检时按下面"待复检清单 8"做端到端验证。
+
+---
+
+## 3.5 第二轮复检问题处理（2026-09-09 晚）
+
+### 新问题1：工资发放后端接口 500 — 已修复并验证
+
+**现象**：复检 AI 在"发放"弹窗填写凭证号 `PAY20260909001` 提交后，`POST /api/v1/salaries/{id}/pay` 返回 500。
+
+**根因**（nginx 日志 18:35:18 + app.log 第 962 行堆栈确认）：
+- 前端"凭证编号"输入框语义为业务字符串（用户可填 `PAY20260909001` 这类流水号），但后端 `SalaryPayRequest.voucherId` 声明为 `Long`；
+- Jackson 反序列化字符串→Long 失败抛 `HttpMessageNotReadableException`，而全局异常处理器未映射该异常，落入兜底 `Exception` → 500。
+
+**修复方案**：
+1. 后端：`SalaryPayRequest`、`WorkSalarySettlement` 实体、`SalarySettlementVO` 三处 `voucherId` 类型 `Long → String`；
+2. 数据库：`ALTER TABLE work_salary_settlement MODIFY voucher_id varchar(64)`；
+3. 防御性：`GlobalExceptionHandler` 新增 `HttpMessageNotReadableException → HTTP 400`，避免同类"请求体类型错误"再返回 500；
+4. 前端：`payForm.voucherId` 初始值 `null → ''`。
+
+**验证证据（生产实测，工资全流程闭环）**：
+- 创建结算单 id=3（周期 09-10~09-16）→ 提交 → admin 审核 → **发放（凭证号 `PAY20260909001`）成功 code=0** → stu01 确认成功；
+- 结算单 id=3 终态：`status=PAID, confirmStatus=CONFIRMED, voucher_id=PAY20260909001`（varchar 存储正确）。
+
+**附带验证**：对已存在周期（09-01~09-09）重复创建结算单返回 `20001 数据冲突`（业务拦截，非 500），与缺陷 8 工时去重逻辑配合正常。
+
+### 新问题2：病假记录乱码 — 非系统缺陷，脏数据已修正
+
+**排查结论**：
+- 乱码记录为 `work_leave_request` id=2（`reason = "????-????"`，HEX 全为 `0x3F`），为**第一轮回归时用 PowerShell API 发送中文被 GBK 编码替换所致**（测试工具问题）；
+- 系统中文链路本身正常：复检 AI 经前端提交的 id=1、id=3 记录中文完好（合法 UTF-8）；
+- 本次用 UTF-8 文件体经 API 提交中文（id=4："发烧感冒需要休息，中文链路验证"）存储正常，HEX 为合法 UTF-8。
+
+**处理**：已 SQL 修正 id=2 的 reason 为"回归验证-身体不适"。
+
+> 给复检 AI 的提示：**不要用 PowerShell 的 `Invoke-RestMethod` 直接传中文 JSON**（默认 GBK 编码会损坏中文）；应使用 `curl --data-binary @file`（UTF-8 文件）或浏览器前端操作。
 
 ---
 
