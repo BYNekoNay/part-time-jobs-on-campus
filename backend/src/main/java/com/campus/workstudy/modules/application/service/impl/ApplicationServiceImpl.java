@@ -95,7 +95,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
-    public Page<ApplicationVO> page(Long userId, String userType, String status, String jobId, Long page, Long size) {
+    public Page<ApplicationVO> page(Long userId, String userType, String status, Long jobId, Long page, Long size) {
         var wrapper = Wrappers.<Application>lambdaQuery();
         if (ROLE_STUDENT.equals(userType)) {
             wrapper.eq(Application::getStudentId, resolveStudentId(userId));
@@ -108,7 +108,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             wrapper.in(Application::getJobId, jobIds);
         }
         wrapper.eq(StringUtils.hasText(status), Application::getStatus, status)
-                .eq(org.springframework.util.StringUtils.hasText(jobId), Application::getJobId, Long.valueOf(jobId))
+                .eq(jobId != null, Application::getJobId, jobId)
                 .orderByDesc(Application::getId);
 
         Page<Application> paged = applicationMapper.selectPage(new Page<>(page, size), wrapper);

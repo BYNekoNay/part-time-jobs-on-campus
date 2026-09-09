@@ -43,7 +43,7 @@
               <el-button size="small" type="danger" plain @click="audit(row, false)">驳回</el-button>
             </template>
             <template v-else-if="row.status === 'APPROVED'">
-              <el-button size="small" type="primary" @click="doPay(row)">发放</el-button>
+              <el-button size="small" type="primary" @click="openPay(row)">发放</el-button>
             </template>
           </template>
         </el-table-column>

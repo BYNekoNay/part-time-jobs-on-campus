@@ -41,7 +41,10 @@ public class DepositServiceImpl implements DepositService {
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
         BigDecimal previousBalance = balanceOf(employerId);
-        BigDecimal newBalance = previousBalance.add(amount);
+        if (previousBalance.compareTo(amount) < 0) {
+            throw new BizException(ResultCode.BIZ_ERROR, "可用保证金余额不足，无法发布岗位（需 " + amount + "，当前 " + previousBalance + "）");
+        }
+        BigDecimal newBalance = previousBalance.subtract(amount);
 
         DepositRecord record = new DepositRecord();
         record.setEmployerId(employerId);

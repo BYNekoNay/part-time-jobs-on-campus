@@ -155,12 +155,14 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { searchJobs, createJob, updateJob, offlineJob, listCategories, getJob } from '@/api/job'
 import { getDepositBalance } from '@/api/deposit'
+import { getProfile } from '@/api/auth'
 import { settle, jobStatus, JOB_STATUS } from '@/utils/constants'
 
 const list = ref([])
 const total = ref(0)
 const loading = ref(false)
 const balance = ref(0)
+const employerId = ref(null)
 const categories = ref([])
 const kw = ref('')
 const statusFilter = ref('')
@@ -213,12 +215,22 @@ async function loadBalance() {
   }
 }
 
+async function loadProfile() {
+  try {
+    const res = await getProfile()
+    employerId.value = res.data?.profile?.id
+  } catch (e) {
+    /* 取不到档案时后端仍按发布状态过滤 */
+  }
+}
+
 async function load() {
   loading.value = true
   try {
     const params = { page: pagination.current, size: pagination.size }
     if (kw.value) params.keyword = kw.value
     if (statusFilter.value) params.status = statusFilter.value
+    if (employerId.value) params.employerId = employerId.value
     const res = await searchJobs(params)
     list.value = res.data.records || []
     total.value = Number(res.data.total)
@@ -299,9 +311,10 @@ async function viewDetail(row) {
   detailVisible.value = true
 }
 
-onMounted(() => {
+onMounted(async () => {
   loadBalance()
   loadCategories()
+  await loadProfile()
   load()
 })
 </script>

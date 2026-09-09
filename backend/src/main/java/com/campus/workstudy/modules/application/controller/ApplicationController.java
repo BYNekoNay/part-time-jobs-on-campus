@@ -40,7 +40,7 @@ public class ApplicationController {
     @Operation(summary = "报名列表")
     @GetMapping
     public Result<Page<ApplicationVO>> page(@RequestParam(required = false) String status,
-                                            @RequestParam(required = false) String jobId,
+                                            @RequestParam(required = false) Long jobId,
                                             @RequestParam(defaultValue = "1") Long page,
                                             @RequestParam(defaultValue = "10") Long size) {
         return Result.ok(applicationService.page(UserContext.userId(), UserContext.userType(), status, jobId, page, size));

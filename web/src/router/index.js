@@ -1,5 +1,35 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+
+// 页面 → 允许访问的角色（缺省为全部已登录角色）
+const ROLE_PATHS = {
+  '/admin-jobs': ['ADMIN'],
+  '/admin-employers': ['ADMIN'],
+  '/admin-salary': ['ADMIN'],
+  '/admin-reputation': ['ADMIN'],
+  '/admin-dispute': ['ADMIN'],
+  '/admin-stats': ['ADMIN'],
+  '/employer-jobs': ['EMPLOYER'],
+  '/employer-applications': ['EMPLOYER'],
+  '/employer-attendance': ['EMPLOYER'],
+  '/employer-leaves': ['EMPLOYER'],
+  '/employer-workhours': ['EMPLOYER'],
+  '/employer-salary': ['EMPLOYER'],
+  '/employer-stats': ['EMPLOYER'],
+  '/jobs': ['STUDENT'],
+  '/my-applications': ['STUDENT'],
+  '/attendance-check': ['STUDENT'],
+  '/leave-apply': ['STUDENT'],
+  '/workhour-query': ['STUDENT'],
+  '/my-salary': ['STUDENT'],
+  '/reputation': ['STUDENT', 'EMPLOYER'],
+  '/dispute': ['STUDENT', 'EMPLOYER']
+}
+
+function allowedRoles(path) {
+  return ROLE_PATHS[path] || null
+}
 
 const routes = [
   {
@@ -170,6 +200,11 @@ router.beforeEach((to) => {
   }
   if (!userStore.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  const roles = allowedRoles(to.path)
+  if (roles && !roles.includes(userStore.userType)) {
+    ElMessage.warning('当前账号无权访问该页面')
+    return { path: '/dashboard' }
   }
   document.title = to.meta.title ? `${to.meta.title} - 高校勤工助学管理系统` : '高校勤工助学管理系统'
   return true

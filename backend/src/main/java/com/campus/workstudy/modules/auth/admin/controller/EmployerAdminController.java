@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "单位审核")
 @RestController
 @RequestMapping("/api/v1/admin/employers")
+@RequireRole({"ADMIN"})
 @RequiredArgsConstructor
 public class EmployerAdminController {
 

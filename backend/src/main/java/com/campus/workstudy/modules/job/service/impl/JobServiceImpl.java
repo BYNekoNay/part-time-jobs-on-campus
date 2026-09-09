@@ -72,9 +72,11 @@ public class JobServiceImpl implements JobService {
                 .eq(request.getCategoryId() != null, JobPosition::getCategoryId, request.getCategoryId())
                 .eq(StringUtils.hasText(request.getSettlementType()), JobPosition::getSettlementType, request.getSettlementType())
                 .eq(request.getEmployerId() != null, JobPosition::getEmployerId, request.getEmployerId());
-        if (StringUtils.hasText(request.getStatus())) {
-            wrapper.eq(JobPosition::getStatus, request.getStatus());
-        } else if (!admin && !employerSelf) {
+        if (admin || employerSelf) {
+            if (StringUtils.hasText(request.getStatus())) {
+                wrapper.eq(JobPosition::getStatus, request.getStatus());
+            }
+        } else {
             wrapper.eq(JobPosition::getStatus, STATUS_PUBLISHED);
         }
         applySort(wrapper, request.getSortBy(), request.getSortDir());

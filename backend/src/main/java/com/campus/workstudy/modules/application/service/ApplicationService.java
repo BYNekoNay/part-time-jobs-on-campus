@@ -14,7 +14,7 @@ public interface ApplicationService {
 
     Long create(Long userId, ApplicationCreateRequest request);
 
-    Page<ApplicationVO> page(Long userId, String userType, String status, String jobId, Long page, Long size);
+    Page<ApplicationVO> page(Long userId, String userType, String status, Long jobId, Long page, Long size);
 
     ApplicationVO detail(Long userId, String userType, Long applicationId);
 

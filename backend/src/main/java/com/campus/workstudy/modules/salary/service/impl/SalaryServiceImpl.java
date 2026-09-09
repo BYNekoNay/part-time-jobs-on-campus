@@ -273,8 +273,23 @@ public class SalaryServiceImpl implements SalaryService {
                 .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED")
                 .ge(WorkWorkhour::getPeriodStart, start)
                 .le(WorkWorkhour::getPeriodEnd, end));
-        return rows.stream().map(WorkWorkhour::getWorkHours)
+        if (rows.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        // 已提交过的结算单视为已结算，其覆盖的工时不再重复计入新结算
+        List<WorkSalarySettlement> settled = settlementMapper.selectList(
+                Wrappers.<WorkSalarySettlement>lambdaQuery()
+                        .eq(WorkSalarySettlement::getEmploymentId, employmentId)
+                        .ne(WorkSalarySettlement::getStatus, STATUS_SUBMIT));
+        return rows.stream()
+                .filter(w -> settled.stream().noneMatch(s -> covered(w, s)))
+                .map(WorkWorkhour::getWorkHours)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean covered(WorkWorkhour workhour, WorkSalarySettlement settlement) {
+        return !workhour.getPeriodStart().isBefore(settlement.getPeriodStart())
+                && !workhour.getPeriodEnd().isAfter(settlement.getPeriodEnd());
     }
 
     private void applyScope(com.baomidou.mybatisplus.core.conditions.Wrapper<WorkSalarySettlement> wrapper,
