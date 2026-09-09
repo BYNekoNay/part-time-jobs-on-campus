@@ -1,7 +1,14 @@
 <template>
   <div class="login-page">
+    <div class="deco deco-1"></div>
+    <div class="deco deco-2"></div>
+    <div class="deco deco-3"></div>
+
     <div class="login-card">
       <div class="brand">
+        <div class="brand-logo">
+          <span class="petal p1"></span><span class="petal p2"></span><span class="petal p3"></span><span class="petal p4"></span><span class="petal p5"></span>
+        </div>
         <h2>高校勤工助学管理系统</h2>
         <p>学生 · 雇佣单位 · 学校管理员</p>
       </div>
@@ -169,39 +176,90 @@ const handleRegister = async () => {
 <style scoped>
 .login-page {
   height: 100%;
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1d2b3a 0%, #2f5d8a 100%);
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.22) 3px, transparent 3px) 0 0 / 26px 26px,
+    linear-gradient(135deg, #C9B4EA 0%, #B79FDF 48%, #D9C9EF 100%);
+}
+
+.deco {
+  position: absolute;
+  border-radius: 30% 70% 55% 45% / 45% 45% 55% 55%;
+}
+.deco-1 {
+  width: 320px; height: 320px; left: -90px; top: -110px;
+  background: rgba(255, 255, 255, 0.18);
+  transform: rotate(24deg);
+}
+.deco-2 {
+  width: 240px; height: 240px; right: -60px; bottom: -80px;
+  background: rgba(231, 199, 131, 0.28);
+  transform: rotate(-18deg);
+}
+.deco-3 {
+  width: 110px; height: 110px; right: 14%; top: 12%;
+  background: rgba(255, 255, 255, 0.2);
+  transform: rotate(40deg);
 }
 
 .login-card {
-  width: 420px;
-  padding: 40px 36px 28px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  position: relative;
+  z-index: 2;
+  width: 440px;
+  padding: 44px 40px 30px;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(123, 99, 184, 0.28);
 }
 
 .brand {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
+.brand-logo {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+}
+.petal {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 0;
+  background: linear-gradient(135deg, #C3ADE8, #AE96DC);
+  transform-origin: 100% 100%;
+  box-shadow: 0 4px 10px rgba(174, 150, 220, 0.35);
+}
+.p1 { top: 1px; left: 1px; transform: rotate(0deg); }
+.p2 { top: 1px; left: 14px; transform: rotate(72deg); }
+.p3 { top: 14px; left: 1px; transform: rotate(288deg); }
+.p4 { top: 14px; left: 14px; transform: rotate(216deg); }
+.p5 { top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--cream, #E7C783); box-shadow: none; }
 
 .brand h2 {
   font-size: 22px;
-  color: #1d2b3a;
+  font-weight: 700;
+  color: #4A3F5C;
+  letter-spacing: 2px;
 }
-
 .brand p {
   margin-top: 8px;
-  color: #909399;
+  color: #8B839B;
   font-size: 13px;
+  letter-spacing: 1px;
 }
 
 .submit {
   width: 100%;
   margin-top: 8px;
+  height: 44px;
+  font-size: 15px;
+  letter-spacing: 4px;
 }
 
 .footer-links {

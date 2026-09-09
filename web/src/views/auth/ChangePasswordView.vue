@@ -111,6 +111,6 @@ function resetForm() {
 
 .sub {
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-regular);
 }
 </style>

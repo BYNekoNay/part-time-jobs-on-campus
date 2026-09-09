@@ -161,5 +161,5 @@ onMounted(load)
 .head-right { display: flex; gap: 12px; }
 .sel { width: 160px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.muted { color: #909399; font-size: 13px; }
+.muted { color: var(--el-text-color-regular); font-size: 13px; }
 </style>

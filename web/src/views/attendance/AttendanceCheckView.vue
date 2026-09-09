@@ -150,14 +150,14 @@ onMounted(() => {
 
 <style scoped>
 .mb { margin-bottom: 16px; }
-.clk-card { border: 1px solid #ebeef5; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.clk-card { border: 1px solid var(--el-border-color-lighter); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 .clk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.job { font-size: 15px; font-weight: 600; color: #303133; }
-.unit { color: #909399; font-size: 13px; margin-bottom: 12px; }
+.job { font-size: 15px; font-weight: 600; color: var(--ink); }
+.unit { color: var(--el-text-color-regular); font-size: 13px; margin-bottom: 12px; }
 .times { display: flex; gap: 24px; margin-bottom: 14px; }
 .t { display: flex; flex-direction: column; gap: 2px; }
-.t label { color: #909399; font-size: 12px; }
-.t span { color: #303133; font-size: 14px; font-family: monospace; }
+.t label { color: var(--el-text-color-regular); font-size: 12px; }
+.t span { color: var(--ink); font-size: 14px; font-family: monospace; }
 .actions { text-align: right; }
 .head { display: flex; justify-content: space-between; align-items: center; }
 .filters { display: flex; gap: 12px; }

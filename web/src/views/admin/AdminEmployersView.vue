@@ -138,8 +138,8 @@ onMounted(load)
 .head { display: flex; justify-content: space-between; align-items: center; }
 .sel { width: 140px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.hl { color: #409eff; font-weight: 600; }
-.score { color: #909399; font-size: 12px; }
-.danger { color: #f56c6c; }
-.muted, .no-margin :deep(.el-form-item__content) { color: #606266; }
+.hl { color: var(--primary-deep); font-weight: 600; }
+.score { color: var(--el-text-color-regular); font-size: 12px; }
+.danger { color: var(--el-color-danger); }
+.muted, .no-margin :deep(.el-form-item__content) { color: var(--el-text-color-regular); }
 </style>

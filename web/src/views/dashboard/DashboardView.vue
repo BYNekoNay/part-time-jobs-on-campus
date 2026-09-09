@@ -1,43 +1,56 @@
 <template>
   <div>
-    <!-- 欢迎横幅 -->
-    <el-card shadow="never" class="mb banner" v-if="userType">
+    <!-- 欢迎横幅：波点纹理 + 香芋渐变 -->
+    <div class="banner mb" v-if="userType">
+      <div class="banner-dots"></div>
       <div class="welcome">
         <div>
           <h2>{{ greeting }}，{{ nickname }}</h2>
           <p class="sub">欢迎使用高校勤工助学管理系统{{ roleDesc }}</p>
         </div>
-        <el-tag :type="typeTag" effect="dark" size="large">{{ roleName }}</el-tag>
+        <span class="role-badge">{{ roleName }}</span>
       </div>
-    </el-card>
+    </div>
 
     <!-- 概览统计卡片（按角色） -->
-    <el-row :gutter="16" class="mb" v-if="userType === 'ADMIN'">
+    <el-row :gutter="16" class="mb overview-row" v-if="userType === 'ADMIN'">
       <el-col v-for="c in adminCards" :key="c.key" :xs="12" :sm="8" :md="4">
-        <div class="stat-card" @click="goto(c)"><div class="num">{{ fmt(c.value) }}</div><div class="label">{{ c.label }}</div></div>
+        <div class="stat-card" @click="goto(c)">
+          <div class="stat-icon" :class="'q' + c.c"><el-icon :size="20"><component :is="c.icon" /></el-icon></div>
+          <div class="stat-num num">{{ fmt(c.value) }}</div>
+          <div class="stat-label">{{ c.label }}</div>
+        </div>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" class="mb" v-else-if="userType === 'EMPLOYER'">
+    <el-row :gutter="16" class="mb overview-row" v-else-if="userType === 'EMPLOYER'">
       <el-col v-for="c in employerCards" :key="c.key" :xs="12" :sm="8" :md="4">
-        <div class="stat-card" @click="goto(c)"><div class="num">{{ fmt(c.value) }}</div><div class="label">{{ c.label }}</div></div>
+        <div class="stat-card" @click="goto(c)">
+          <div class="stat-icon" :class="'q' + c.c"><el-icon :size="20"><component :is="c.icon" /></el-icon></div>
+          <div class="stat-num num">{{ fmt(c.value) }}</div>
+          <div class="stat-label">{{ c.label }}</div>
+        </div>
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" class="mb" v-else>
+    <el-row :gutter="16" class="mb overview-row" v-else>
       <el-col v-for="c in studentCards" :key="c.key" :xs="12" :sm="8" :md="6">
-        <div class="stat-card" @click="goto(c)"><div class="num">{{ fmt(c.value) }}</div><div class="label">{{ c.label }}</div></div>
+        <div class="stat-card" @click="goto(c)">
+          <div class="stat-icon" :class="'q' + c.c"><el-icon :size="20"><component :is="c.icon" /></el-icon></div>
+          <div class="stat-num num">{{ fmt(c.value) }}</div>
+          <div class="stat-label">{{ c.label }}</div>
+        </div>
       </el-col>
     </el-row>
 
     <el-row :gutter="16">
       <!-- 快捷入口 -->
       <el-col :md="12">
-        <el-card shadow="never" class="mb">
-          <template #header>快捷入口</template>
+        <el-card shadow="never" class="panel mb">
+          <template #header><span class="panel-title">快捷入口</span></template>
           <div class="quick">
             <div v-for="q in quickLinks" :key="q.to" class="quick-item" @click="router.push(q.to)">
-              <el-icon class="qi" :size="20"><component :is="q.icon" /></el-icon>
+              <div class="qi-bubble" :class="'q' + q.c"><el-icon :size="18"><component :is="q.icon" /></el-icon></div>
               <span>{{ q.label }}</span>
             </div>
           </div>
@@ -46,8 +59,8 @@
 
       <!-- 待办/动态 -->
       <el-col :md="12">
-        <el-card shadow="never" class="mb">
-          <template #header>{{ todoTitle }}</template>
+        <el-card shadow="never" class="panel mb">
+          <template #header><span class="panel-title">{{ todoTitle }}</span></template>
           <el-table v-loading="todoLoading" :data="todos" size="small" stripe>
             <el-table-column label="内容" min-width="180">
               <template #default="{ row }"><span class="todo-text">{{ row.text }}</span></template>
@@ -87,7 +100,6 @@ const userStore = useUserStore()
 const userType = computed(() => userStore.userType)
 const nickname = computed(() => userStore.nickname || '同学')
 const roleName = computed(() => ({ STUDENT: '学生', EMPLOYER: '雇佣单位', ADMIN: '管理员' }[userType.value] || ''))
-const typeTag = computed(() => ({ STUDENT: 'success', EMPLOYER: 'warning', ADMIN: 'danger' }[userType.value] || 'info'))
 const roleDesc = computed(() => ({ STUDENT: '，祝你早日找到心仪的勤工助学岗位。', EMPLOYER: '，请及时处理报名与工时确认。', ADMIN: '，请关注待审核事项与纠纷。' }[userType.value] || ''))
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -112,34 +124,35 @@ const money = (v) => (v === null || v === undefined ? '0.00' : Number(v).toFixed
 
 // ===== 概览卡片 =====
 const adminCards = computed(() => [
-  { key: 'jobs', label: '岗位总数', value: overview.value.jobTotal, to: '/admin-jobs' },
-  { key: 'emp', label: '生效雇佣', value: overview.value.employmentActive, to: '/admin-jobs' },
-  { key: 'sal', label: '已发工资', value: overview.value.salaryPaid, to: '/admin-salary' },
-  { key: 'dep', label: '保证金总额', value: money(overview.value.depositTotalAmount), to: '/admin-stats' },
-  { key: 'dispute', label: '待受理纠纷', value: overview.value.disputePending, to: '/admin-dispute' },
-  { key: 'audit', label: '岗位待审核', value: overview.value.jobPendingReview, to: '/admin-jobs' }
+  { key: 'jobs', label: '岗位总数', value: overview.value.jobTotal, to: '/admin-jobs', icon: 'Stamp', c: 0 },
+  { key: 'emp', label: '生效雇佣', value: overview.value.employmentActive, to: '/admin-jobs', icon: 'Checked', c: 1 },
+  { key: 'sal', label: '已发工资', value: overview.value.salaryPaid, to: '/admin-salary', icon: 'Wallet', c: 2 },
+  { key: 'dep', label: '保证金总额', value: money(overview.value.depositTotalAmount), to: '/admin-stats', icon: 'Coin', c: 2 },
+  { key: 'dispute', label: '待受理纠纷', value: overview.value.disputePending, to: '/admin-dispute', icon: 'Warning', c: 3 },
+  { key: 'audit', label: '岗位待审核', value: overview.value.jobPendingReview, to: '/admin-jobs', icon: 'AlarmClock', c: 0 }
 ])
 
 const employerCards = computed(() => [
-  { key: 'job', label: '我的岗位', value: statsE.value.jobTotal, to: '/employer-jobs' },
-  { key: 'jobPub', label: '已发布', value: statsE.value.jobPublished, to: '/employer-jobs' },
-  { key: 'emp', label: '生效雇佣', value: statsE.value.employmentActive, to: '/employer-applications' },
-  { key: 'sal', label: '已发工资', value: statsE.value.salaryPaid, to: '/employer-salary' },
-  { key: 'dep', label: '保证金余额', value: money(statsE.value.depositBalance), to: '/employer-salary' },
-  { key: 'dispute', label: '未结纠纷', value: (statsE.value.disputeTotal || 0) - (statsE.value.disputeResolved || 0), to: '/dispute' }
+  { key: 'job', label: '我的岗位', value: statsE.value.jobTotal, to: '/employer-jobs', icon: 'Postcard', c: 0 },
+  { key: 'jobPub', label: '已发布', value: statsE.value.jobPublished, to: '/employer-jobs', icon: 'Promotion', c: 0 },
+  { key: 'emp', label: '生效雇佣', value: statsE.value.employmentActive, to: '/employer-applications', icon: 'Checked', c: 1 },
+  { key: 'sal', label: '已发工资', value: statsE.value.salaryPaid, to: '/employer-salary', icon: 'Wallet', c: 2 },
+  { key: 'dep', label: '保证金余额', value: money(statsE.value.depositBalance), to: '/employer-salary', icon: 'Coin', c: 2 },
+  { key: 'dispute', label: '未结纠纷', value: (statsE.value.disputeTotal || 0) - (statsE.value.disputeResolved || 0), to: '/dispute', icon: 'Warning', c: 3 }
 ])
 
 const studentCards = computed(() => [
-  { key: 'app', label: '我的报名', value: studentCounts.value.app, to: '/my-applications' },
-  { key: 'wh', label: '工时记录', value: studentCounts.value.wh, to: '/workhour-query' },
-  { key: 'sal', label: '工资单', value: studentCounts.value.sal, to: '/my-salary' },
-  { key: 'rep', label: '信誉分', value: Math.round(reputation.value.currentScore || 100), to: '/reputation' }
+  { key: 'app', label: '我的报名', value: studentCounts.value.app, to: '/my-applications', icon: 'Document', c: 0 },
+  { key: 'wh', label: '工时记录', value: studentCounts.value.wh, to: '/workhour-query', icon: 'DataAnalysis', c: 1 },
+  { key: 'sal', label: '工资单', value: studentCounts.value.sal, to: '/my-salary', icon: 'Wallet', c: 2 },
+  { key: 'rep', label: '信誉分', value: Math.round(reputation.value.currentScore || 100), to: '/reputation', icon: 'Star', c: 3 }
 ])
 
 // ===== 快捷入口 =====
 const quickLinks = computed(() => {
+  let base
   if (userType.value === 'ADMIN') {
-    return [
+    base = [
       { label: '岗位审核', to: '/admin-jobs', icon: 'Stamp' },
       { label: '单位审核', to: '/admin-employers', icon: 'OfficeBuilding' },
       { label: '工资审核', to: '/admin-salary', icon: 'Wallet' },
@@ -147,9 +160,8 @@ const quickLinks = computed(() => {
       { label: '纠纷处理', to: '/admin-dispute', icon: 'Warning' },
       { label: '统计看板', to: '/admin-stats', icon: 'TrendCharts' }
     ]
-  }
-  if (userType.value === 'EMPLOYER') {
-    return [
+  } else if (userType.value === 'EMPLOYER') {
+    base = [
       { label: '岗位管理', to: '/employer-jobs', icon: 'Postcard' },
       { label: '报名审核', to: '/employer-applications', icon: 'Checked' },
       { label: '工时确认', to: '/employer-workhours', icon: 'DataAnalysis' },
@@ -157,15 +169,17 @@ const quickLinks = computed(() => {
       { label: '业务统计', to: '/employer-stats', icon: 'TrendCharts' },
       { label: '劳动纠纷', to: '/dispute', icon: 'Warning' }
     ]
+  } else {
+    base = [
+      { label: '岗位浏览', to: '/jobs', icon: 'Search' },
+      { label: '我的报名', to: '/my-applications', icon: 'Document' },
+      { label: '考勤打卡', to: '/attendance-check', icon: 'AlarmClock' },
+      { label: '我的工时', to: '/workhour-query', icon: 'DataAnalysis' },
+      { label: '我的工资', to: '/my-salary', icon: 'Wallet' },
+      { label: '信誉与评价', to: '/reputation', icon: 'Star' }
+    ]
   }
-  return [
-    { label: '岗位浏览', to: '/jobs', icon: 'Search' },
-    { label: '我的报名', to: '/my-applications', icon: 'Document' },
-    { label: '考勤打卡', to: '/attendance-check', icon: 'AlarmClock' },
-    { label: '我的工时', to: '/workhour-query', icon: 'DataAnalysis' },
-    { label: '我的工资', to: '/my-salary', icon: 'Wallet' },
-    { label: '信誉与评价', to: '/reputation', icon: 'Star' }
-  ]
+  return base.map((q, i) => ({ ...q, c: i % 4 }))
 })
 
 // ===== 待办 =====
@@ -186,7 +200,7 @@ async function buildTodos() {
       if (statsE.value.depositBalance === 0) list.push({ text: '保证金余额为 0，发布岗位前请充值', tag: { label: '注意', type: 'warning' }, to: '/employer-salary' })
       if (!list.length) list.push({ text: `当前有 ${statsE.value.jobPublished || 0} 个在招岗位`, tag: { label: '正常', type: 'success' }, to: '/employer-jobs' })
     } else {
-      if ((reputation.value.currentScore || 100) < 100) list.push({ text: `当前信誉分 ${Math.round(reputation.value.currentScore)}，请留意', tag: { label: '查看', type: 'warning' }, to: '/reputation` })
+      if ((reputation.value.currentScore || 100) < 100) list.push({ text: `当前信誉分 ${Math.round(reputation.value.currentScore)}，请留意`, tag: { label: '查看', type: 'warning' }, to: '/reputation' })
       if (!list.length) list.push({ text: '暂无待办，去浏览岗位开启勤工生活吧', tag: { label: '加油', type: 'success' }, to: '/jobs' })
     }
     todos.value = list
@@ -219,18 +233,203 @@ onMounted(async () => {
 
 <style scoped>
 .mb { margin-bottom: 16px; }
-.banner { background: linear-gradient(135deg, #1d2b3a 0%, #2b4a6f 100%); border: none; color: #fff; }
-.banner :deep(.el-card__body) { padding: 20px 24px; }
-.welcome { display: flex; justify-content: space-between; align-items: center; }
-.welcome h2 { margin: 0 0 6px; font-size: 22px; color: #fff; }
-.welcome .sub { margin: 0; color: rgba(255, 255, 255, 0.85); font-size: 14px; }
-.stat-card { background: #fff; border: 1px solid #ebeef5; border-radius: 10px; padding: 16px 12px; text-align: center; cursor: pointer; transition: all .2s; margin-bottom: 8px; }
-.stat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(31,45,61,.12); border-color: #409eff; }
-.stat-card .num { font-size: 24px; font-weight: 700; color: #303133; }
-.stat-card .label { font-size: 13px; color: #909399; margin-top: 6px; }
-.quick { display: flex; flex-wrap: wrap; gap: 12px; }
-.quick-item { flex: 1 1 30%; min-width: 120px; display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid #ebeef5; border-radius: 8px; cursor: pointer; transition: all .2s; }
-.quick-item:hover { border-color: #409eff; background: #f0f7ff; color: #409eff; }
-.qi { color: #409eff; }
+
+/* ===== 欢迎横幅：香芋渐变 + 右侧波点晕染 ===== */
+.banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: linear-gradient(120deg, #C9B4EA 0%, #AE96DC 55%, #B99FDD 100%);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  animation: rise 0.45s ease both;
+}
+
+.banner-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.30) 2.5px, transparent 2.5px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.85), transparent 68%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.85), transparent 68%);
+  pointer-events: none;
+}
+
+.welcome {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 26px;
+}
+
+.welcome h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.welcome .sub {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+}
+
+.role-badge {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--primary-deep);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  padding: 7px 18px;
+  border-radius: 999px;
+}
+
+/* ===== 统计卡片：气泡图标底 + 数字 + 标签 ===== */
+.overview-row :deep(.el-col) {
+  animation: rise 0.45s ease both;
+}
+
+.overview-row :deep(.el-col:nth-child(1)) { animation-delay: 0.03s; }
+.overview-row :deep(.el-col:nth-child(2)) { animation-delay: 0.08s; }
+.overview-row :deep(.el-col:nth-child(3)) { animation-delay: 0.13s; }
+.overview-row :deep(.el-col:nth-child(4)) { animation-delay: 0.18s; }
+.overview-row :deep(.el-col:nth-child(5)) { animation-delay: 0.23s; }
+.overview-row :deep(.el-col:nth-child(6)) { animation-delay: 0.28s; }
+
+.stat-card {
+  background: #fff;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 16px;
+  padding: 18px 16px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.stat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 40% 60% 55% 45% / 50% 45% 55% 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-4deg);
+  transition: transform 0.18s ease;
+}
+
+.stat-card:hover .stat-icon {
+  transform: rotate(2deg) scale(1.06);
+}
+
+.stat-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* ===== 面板卡片 ===== */
+.panel {
+  border-radius: var(--radius-card);
+}
+
+.panel :deep(.el-card__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-title::before {
+  content: '';
+  width: 5px;
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--primary-deep), var(--cream));
+}
+
+/* ===== 快捷入口 ===== */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.quick-item {
+  flex: 1 1 30%;
+  min-width: 130px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.quick-item:hover {
+  transform: translateY(-2px);
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: var(--shadow-md);
+}
+
+.quick-item:hover .qi-bubble {
+  transform: scale(1.08) rotate(-6deg);
+}
+
+.qi-bubble {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.quick-item span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* ===== 四色语义循环 ===== */
+.stat-icon.q0, .qi-bubble.q0 { background: var(--primary-soft); color: var(--primary-deep); }
+.stat-icon.q1, .qi-bubble.q1 { background: var(--el-color-success-light-9); color: var(--vine); }
+.stat-icon.q2, .qi-bubble.q2 { background: var(--el-color-warning-light-9); color: var(--cream-deep); }
+.stat-icon.q3, .qi-bubble.q3 { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
+
 .todo-text { font-size: 14px; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 </style>

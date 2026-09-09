@@ -158,6 +158,6 @@ onMounted(() => {
 .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .filters { display: flex; gap: 12px; align-items: center; }
 .date { width: 160px; }
-.hl { color: #409eff; font-weight: 600; }
+.hl { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 </style>

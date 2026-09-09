@@ -1,9 +1,14 @@
 <template>
   <el-container class="layout">
-    <el-aside width="220px" class="aside">
+    <el-aside width="224px" class="aside">
       <div class="logo">
-        <el-icon :size="22"><School /></el-icon>
-        <span>勤工助学管理系统</span>
+        <div class="logo-bubble">
+          <el-icon :size="20"><School /></el-icon>
+        </div>
+        <div class="logo-text">
+          <span class="logo-name">勤工助学</span>
+          <span class="logo-sub">管理系统</span>
+        </div>
       </div>
       <el-menu :default-active="activeMenu" router class="menu">
         <el-menu-item index="/dashboard">
@@ -109,6 +114,7 @@
           </el-menu-item>
         </template>
       </el-menu>
+      <div class="aside-foot">香芋 · 奶甜 v1.1</div>
     </el-aside>
 
     <el-container>
@@ -116,9 +122,9 @@
         <div class="header-title">{{ route.meta.title || '工作台' }}</div>
         <el-dropdown @command="handleCommand">
           <span class="user-info">
-            <el-icon><User /></el-icon>
-            {{ nickname }}
-            <el-tag size="small" :type="typeTag" class="role-tag">{{ roleName }}</el-tag>
+            <span class="avatar-bubble">{{ avatarText }}</span>
+            <span class="nickname">{{ nickname }}</span>
+            <span class="role-tag">{{ roleName }}</span>
           </span>
           <template #dropdown>
             <el-dropdown-menu>
@@ -130,7 +136,9 @@
       </el-header>
 
       <el-main class="main">
-        <router-view />
+        <div class="main-inner">
+          <router-view />
+        </div>
       </el-main>
     </el-container>
   </el-container>
@@ -139,7 +147,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { logout as logoutApi } from '@/api/auth'
 
@@ -149,9 +157,9 @@ const userStore = useUserStore()
 
 const userType = computed(() => userStore.userType)
 const nickname = computed(() => userStore.nickname || '未命名')
+const avatarText = computed(() => (nickname.value || '用').charAt(0))
 const activeMenu = computed(() => route.path)
 const roleName = computed(() => ({ STUDENT: '学生', EMPLOYER: '雇佣单位', ADMIN: '管理员' }[userType.value] || ''))
-const typeTag = computed(() => ({ STUDENT: 'success', EMPLOYER: 'warning', ADMIN: 'danger' }[userType.value] || 'info'))
 
 const handleCommand = async (command) => {
   if (command === 'logout') {
@@ -174,71 +182,200 @@ const handleCommand = async (command) => {
   height: 100%;
 }
 
+/* ===== 侧边栏：奶白暖底 ===== */
 .aside {
-  background: #1d2b3a;
+  background: var(--side-bg);
+  border-right: 1px solid var(--el-border-color-light);
   display: flex;
   flex-direction: column;
 }
 
+/* Logo：气泡图形 + 宽字距品牌字 */
 .logo {
-  height: 60px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.logo-bubble {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 40% 60% 55% 45% / 50% 45% 55% 50%;
+  background: linear-gradient(135deg, #C9B4EA 0%, #AE96DC 100%);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transform: rotate(-6deg);
+  box-shadow: var(--shadow-sm);
 }
 
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.logo-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 2px;
+}
+
+.logo-sub {
+  font-size: 11px;
+  color: var(--ink-2);
+  letter-spacing: 4px;
+}
+
+/* 菜单：胶囊选中 + 奶油黄圆点 */
 .menu {
   border-right: none;
   background: transparent;
   flex: 1;
+  padding: 10px 8px;
+  overflow-y: auto;
 }
 
 .menu :deep(.el-menu-item) {
-  color: rgba(255, 255, 255, 0.75);
+  position: relative;
+  color: var(--ink-2);
+  border-radius: 12px;
+  margin-bottom: 2px;
+  padding-left: 20px;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
-.menu :deep(.el-menu-item.is-active) {
-  color: #fff;
-  background: rgba(64, 158, 255, 0.2);
+.menu :deep(.el-menu-item .el-icon) {
+  color: inherit;
 }
 
 .menu :deep(.el-menu-item:hover) {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--primary-soft-2);
+  color: var(--primary-deep);
 }
 
+.menu :deep(.el-menu-item.is-active) {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-weight: 600;
+}
+
+.menu :deep(.el-menu-item.is-active::before) {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 0 0 3px rgba(231, 199, 131, 0.28);
+}
+
+.aside-foot {
+  padding: 14px 18px;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  letter-spacing: 3px;
+  text-align: center;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* ===== 顶栏：半透明奶白 + 模糊 ===== */
 .header {
-  background: #fff;
-  border-bottom: 1px solid #e5e7eb;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--el-border-color-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  height: 60px;
+  padding: 0 28px;
 }
 
 .header-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 1px;
 }
 
 .user-info {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   cursor: pointer;
-  color: #303133;
   outline: none;
 }
 
-.role-tag {
-  margin-left: 4px;
+.avatar-bubble {
+  width: 34px;
+  height: 34px;
+  border-radius: 40% 60% 55% 45% / 50% 45% 55% 50%;
+  background: linear-gradient(135deg, #C9B4EA 0%, #AE96DC 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  transform: rotate(-4deg);
 }
 
+.nickname {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.role-tag {
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 999px;
+  letter-spacing: 1px;
+}
+
+/* ===== 内容区 ===== */
 .main {
-  background: #f5f7fa;
+  background: var(--el-bg-color-page);
+  padding: 26px 28px;
+}
+
+.main-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+/* 响应式 */
+@media (max-width: 1080px) {
+  .aside {
+    width: 200px !important;
+  }
+  .main {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .aside {
+    display: none;
+  }
+  .header {
+    padding: 0 16px;
+  }
+  .main {
+    padding: 16px;
+  }
 }
 </style>

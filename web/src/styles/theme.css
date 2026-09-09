@@ -1,0 +1,219 @@
+/* ============================================================
+   香芋·奶甜 设计系统 — theme.css
+   覆盖 Element Plus 变量 + 全局基础样式 + 工具类
+   ============================================================ */
+
+/* ---------- 1. Element Plus 主题变量 ---------- */
+:root {
+  /* 主色：香芋紫 */
+  --el-color-primary: #AE96DC;
+  --el-color-primary-dark-2: #9B80CF;
+  --el-color-primary-light-3: #C2B0E5;
+  --el-color-primary-light-5: #D3C6EC;
+  --el-color-primary-light-7: #E4DBF3;
+  --el-color-primary-light-8: #EDE6F8;
+  --el-color-primary-light-9: #F6F3FC;
+
+  /* 语义色：成功=藤绿 / 警告=奶油黄 / 危险错误=玫红 / 信息=灰紫 */
+  --el-color-success: #6FA383;
+  --el-color-success-dark-2: #5C8F6E;
+  --el-color-success-light-3: #94BCA2;
+  --el-color-success-light-5: #B2D0BC;
+  --el-color-success-light-7: #D2E4D7;
+  --el-color-success-light-8: #E2EEE5;
+  --el-color-success-light-9: #F1F7F3;
+
+  --el-color-warning: #D9A94E;
+  --el-color-warning-dark-2: #C4963C;
+  --el-color-warning-light-3: #E6C37E;
+  --el-color-warning-light-5: #EED6A6;
+  --el-color-warning-light-7: #F5E6C7;
+  --el-color-warning-light-8: #F8EFD8;
+  --el-color-warning-light-9: #FCF8ED;
+
+  --el-color-danger: #E2706A;
+  --el-color-danger-dark-2: #CC5E58;
+  --el-color-danger-light-3: #EC9994;
+  --el-color-danger-light-5: #F2B8B5;
+  --el-color-danger-light-7: #F8D7D5;
+  --el-color-danger-light-8: #FBE7E6;
+  --el-color-danger-light-9: #FDF3F2;
+
+  --el-color-error: #E2706A;
+  --el-color-error-dark-2: #CC5E58;
+  --el-color-error-light-3: #EC9994;
+  --el-color-error-light-5: #F2B8B5;
+  --el-color-error-light-7: #F8D7D5;
+  --el-color-error-light-8: #FBE7E6;
+  --el-color-error-light-9: #FDF3F2;
+
+  --el-color-info: #8B839B;
+  --el-color-info-dark-2: #756E86;
+  --el-color-info-light-3: #A9A3B5;
+  --el-color-info-light-5: #BFBBC9;
+  --el-color-info-light-7: #D8D5DE;
+  --el-color-info-light-8: #E6E4EB;
+  --el-color-info-light-9: #F3F2F6;
+
+  /* 文字层级 */
+  --el-text-color-primary: #4A4357;
+  --el-text-color-regular: #5F5873;
+  --el-text-color-secondary: #8B839B;
+  --el-text-color-placeholder: #B3A9C2;
+  --el-text-color-disabled: #C9C2D8;
+
+  /* 边框（暖紫灰） */
+  --el-border-color: #E3DCEF;
+  --el-border-color-light: #E8E2F2;
+  --el-border-color-lighter: #EDE8F4;
+  --el-border-color-extra-light: #F3EFF8;
+  --el-border-color-dark: #D8CEEA;
+  --el-border-color-hover: #CDBFE6;
+
+  /* 背景与填充（奶白暖调） */
+  --el-bg-color: #FFFFFF;
+  --el-bg-color-page: #FDFBF9;
+  --el-bg-color-overlay: #FFFFFF;
+  --el-fill-color: #F5F1F8;
+  --el-fill-color-light: #F7F4FA;
+  --el-fill-color-lighter: #FAF8FC;
+  --el-fill-color-extra-light: #FCFBFE;
+  --el-fill-color-dark: #ECE6F5;
+  --el-fill-color-darker: #E3DCEF;
+  --el-fill-color-blank: #FFFFFF;
+
+  /* 圆角：控件 12 / 卡片 18 */
+  --el-border-radius-base: 12px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 20px;
+  --el-border-radius-circle: 100%;
+
+  /* 阴影（柔和低饱和紫影） */
+  --el-box-shadow: 0 4px 16px rgba(90, 70, 140, 0.08);
+  --el-box-shadow-light: 0 2px 10px rgba(90, 70, 140, 0.06);
+  --el-box-shadow-lighter: 0 1px 4px rgba(90, 70, 140, 0.04);
+  --el-box-shadow-dark: 0 12px 30px rgba(90, 70, 140, 0.14);
+
+  /* 字体 */
+  --el-font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+
+  /* 组件级变量 */
+  --el-card-border-radius: 18px;
+  --el-card-padding: 20px;
+  --el-dialog-border-radius: 18px;
+  --el-messagebox-border-radius: 18px;
+  --el-table-header-bg-color: #F7F4FA;
+  --el-table-row-hover-bg-color: #FAF8FC;
+  --el-table-border-color: #F0E9F2;
+  --el-tag-border-radius: 8px;
+  --el-menu-item-height: 46px;
+  --el-menu-sub-item-height: 40px;
+}
+
+/* ---------- 2. 自定义设计 Token ---------- */
+:root {
+  --primary-deep: #7B63B8;
+  --primary-soft: #F0EBFA;
+  --primary-soft-2: #F7F4FC;
+  --side-bg: #FBF7F3;
+  --cream: #E7C783;
+  --cream-deep: #C9A35C;
+  --vine: #6FA383;
+  --ink: #4A3F5C;
+  --ink-2: #5D5076;
+  --radius-card: 18px;
+  --shadow-sm: 0 2px 10px rgba(90, 70, 140, 0.06);
+  --shadow-md: 0 4px 16px rgba(90, 70, 140, 0.08);
+  --shadow-lg: 0 12px 30px rgba(90, 70, 140, 0.14);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+}
+
+/* ---------- 3. 全局基础样式 ---------- */
+html,
+body,
+#app {
+  height: 100%;
+  font-family: var(--el-font-family);
+}
+
+body {
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 数字等宽对齐（金额/工时/统计） */
+.tabular-nums,
+.el-table .cell .num,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 滚动条（WebKit） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #DCD3EA;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #CDBFE6;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 选中文字色 */
+::selection {
+  background: var(--el-color-primary-light-5);
+  color: var(--ink);
+}
+
+/* ---------- 4. 工具类 ---------- */
+
+/* 波点纹理背景（右侧晕染） */
+.ws-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 3px, transparent 3px);
+  background-size: 22px 22px;
+}
+
+/* 气泡形圆角（logo / 图标底 / 装饰） */
+.ws-bubble {
+  border-radius: 30% 70% 55% 45% / 45% 45% 55% 55%;
+}
+
+/* 香芋渐变横幅 */
+.ws-banner {
+  background: linear-gradient(120deg, #C0AAE6 0%, #AE96DC 55%, #B99FDD 100%);
+  color: #fff;
+}
+
+/* 卡片悬停上浮 */
+.ws-card-hover {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.ws-card-hover:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 尊重减弱动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -96,7 +96,7 @@ onMounted(load)
 .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .filters { display: flex; gap: 12px; align-items: center; }
 .sel { width: 140px; }
-.hl { color: #409eff; font-weight: 600; }
+.hl { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.muted { color: #909399; font-size: 13px; }
+.muted { color: var(--el-text-color-regular); font-size: 13px; }
 </style>

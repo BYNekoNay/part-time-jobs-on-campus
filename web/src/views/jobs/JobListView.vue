@@ -269,21 +269,21 @@ onMounted(() => {
 .sel { width: 180px; }
 .job-card { margin-bottom: 16px; cursor: pointer; }
 .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.faved { color: #e6a23c; }
-.job-name { font-size: 16px; font-weight: 600; color: #303133; margin-bottom: 8px; }
-.unit { display: flex; align-items: center; gap: 4px; color: #909399; font-size: 13px; margin-bottom: 8px; }
-.meta { display: flex; flex-direction: column; gap: 4px; color: #606266; font-size: 13px; margin-bottom: 12px; }
+.faved { color: var(--el-color-warning); }
+.job-name { font-size: 16px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.unit { display: flex; align-items: center; gap: 4px; color: var(--el-text-color-regular); font-size: 13px; margin-bottom: 8px; }
+.meta { display: flex; flex-direction: column; gap: 4px; color: var(--el-text-color-regular); font-size: 13px; margin-bottom: 12px; }
 .meta span { display: flex; align-items: center; gap: 4px; }
 .foot { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.salary .cur { color: #f56c6c; font-size: 14px; }
-.salary { color: #f56c6c; font-size: 20px; font-weight: 700; }
-.salary .unit2 { color: #909399; font-size: 12px; font-weight: 400; margin-left: 2px; }
-.quota { color: #909399; font-size: 12px; }
+.salary .cur { color: var(--el-color-warning-dark-2); font-size: 14px; }
+.salary { color: var(--el-color-warning-dark-2); font-size: 20px; font-weight: 700; }
+.salary .unit2 { color: var(--el-text-color-regular); font-size: 12px; font-weight: 400; margin-left: 2px; }
+.quota { color: var(--el-text-color-regular); font-size: 12px; }
 .pager { display: flex; justify-content: center; margin-top: 8px; }
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
-.cell label { color: #909399; margin-right: 8px; }
-.cell .hl { color: #f56c6c; font-weight: 600; }
-.desc { line-height: 1.8; color: #303133; white-space: pre-wrap; }
+.cell label { color: var(--el-text-color-regular); margin-right: 8px; }
+.cell .hl { color: var(--primary-deep); font-weight: 600; }
+.desc { line-height: 1.8; color: var(--el-text-color-primary); white-space: pre-wrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .apply-status { margin-top: 4px; }
 </style>

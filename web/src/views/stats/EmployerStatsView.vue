@@ -97,11 +97,11 @@ onMounted(load)
 <style scoped>
 .mb { margin-bottom: 16px; }
 .head { display: flex; justify-content: space-between; align-items: center; }
-.stat-card { background: linear-gradient(135deg, #67c23a 0%, #2f8a4f 100%); border-radius: 10px; color: #fff; padding: 20px; text-align: center; }
+.stat-card { background: linear-gradient(135deg, #C9B4EA 0%, #AE96DC 55%, #B99FDD 100%); border-radius: 16px; color: #fff; padding: 20px; text-align: center; box-shadow: var(--shadow-sm); }
 .num { font-size: 28px; font-weight: 700; }
 .label { font-size: 13px; opacity: 0.9; margin-top: 6px; }
-.ptitle { font-size: 13px; color: #909399; margin: 12px 0 8px; }
-.mini { background: #f5f7fa; border-radius: 8px; padding: 12px; text-align: center; margin-bottom: 8px; }
-.mini-num { font-size: 20px; font-weight: 700; color: #303133; }
-.mini-label { font-size: 12px; color: #909399; margin-top: 4px; }
+.ptitle { font-size: 13px; color: var(--el-text-color-regular); margin: 12px 0 8px; }
+.mini { background: var(--el-fill-color-light); border-radius: 10px; padding: 12px; text-align: center; margin-bottom: 8px; }
+.mini-num { font-size: 20px; font-weight: 700; color: var(--ink); }
+.mini-label { font-size: 12px; color: var(--el-text-color-regular); margin-top: 4px; }
 </style>

@@ -194,9 +194,9 @@ onMounted(load)
 .sel { width: 130px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 .full { width: 100%; }
-.tip { color: #606266; margin: 4px 0 16px; }
+.tip { color: var(--el-text-color-regular); margin: 4px 0 16px; }
 .detail p { margin: 6px 0; font-size: 14px; }
-.detail p span { color: #909399; }
+.detail p span { color: var(--el-text-color-regular); }
 .detail .block { margin-top: 12px; }
-.box { background: #f5f7fa; padding: 10px; border-radius: 6px; font-size: 13px; color: #606266; line-height: 1.6; white-space: pre-wrap; }
+.box { background: var(--el-fill-color-light); padding: 10px; border-radius: 8px; font-size: 13px; color: var(--el-text-color-regular); line-height: 1.6; white-space: pre-wrap; }
 </style>

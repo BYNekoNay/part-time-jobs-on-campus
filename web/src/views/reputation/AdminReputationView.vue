@@ -161,6 +161,6 @@ onMounted(() => {
 .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .filters { display: flex; gap: 12px; align-items: center; }
 .sel { width: 130px; }
-.avg { color: #409eff; font-weight: 600; }
+.avg { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 </style>

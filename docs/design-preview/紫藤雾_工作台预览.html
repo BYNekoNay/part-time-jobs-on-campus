@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>紫藤·雾 — 界面预览 · 学生工作台</title>
+<style>
+  :root {
+    --primary: #8B7CC8;
+    --primary-deep: #6F5FAF;
+    --primary-soft: #E9E3F8;
+    --primary-soft-2: #F3F0FB;
+    --ink: #3D3663;
+    --ink-2: #4A4178;
+    --text-main: #33304A;
+    --text-sub: #7C7791;
+    --text-faint: #A7A2BB;
+    --bg: #F9F8FC;
+    --card: #FFFFFF;
+    --line: #EAE6F4;
+    --side-bg: #F0ECFA;
+    --vine: #8FBF9F;
+    --vine-deep: #6FA383;
+    --gold: #E8A13C;
+    --danger: #E2706A;
+    --radius: 8px;
+    --radius-card: 14px;
+    --shadow: 0 2px 10px rgba(74, 65, 120, 0.06);
+    --shadow-hover: 0 8px 24px rgba(74, 65, 120, 0.12);
+    --font: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text-main); font-size: 14px; line-height: 1.6; }
+  .app { display: flex; min-height: 100vh; }
+
+  /* ===== 侧边栏 ===== */
+  .sidebar {
+    width: 224px; flex: none; background: var(--side-bg);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 18px 14px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+  .logo-mark { position: relative; width: 34px; height: 34px; flex: none; }
+  .logo-mark .petal { position: absolute; width: 16px; height: 16px; border-radius: 50% 50% 50% 0; background: var(--primary); transform-origin: 100% 100%; }
+  .logo-mark .p1 { top: 1px; left: 1px; transform: rotate(0deg); }
+  .logo-mark .p2 { top: 1px; left: 9px; transform: rotate(72deg); }
+  .logo-mark .p3 { top: 9px; left: 1px; transform: rotate(288deg); }
+  .logo-mark .p4 { top: 9px; left: 9px; transform: rotate(216deg); }
+  .logo-mark .p5 { top: 5px; left: 5px; width: 18px; height: 18px; border-radius: 50%; background: var(--vine); opacity: .9; }
+  .logo-text { font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: 1px; }
+  .logo-sub { font-size: 10px; color: var(--text-faint); letter-spacing: 2px; margin-top: 1px; }
+  .menu { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-radius: var(--radius); color: var(--text-sub); cursor: pointer;
+    font-size: 13.5px; transition: background .15s, color .15s;
+  }
+  .menu-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .menu-item:hover { background: rgba(139, 124, 200, 0.10); color: var(--ink-2); }
+  .menu-item.active { background: #FFFFFF; color: var(--primary-deep); font-weight: 600; box-shadow: var(--shadow); }
+  .menu-item.active svg { stroke: var(--primary-deep); }
+  .menu-item.active::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--primary); margin-left: -4px; margin-right: 2px; }
+  .menu-sep { font-size: 11px; color: var(--text-faint); letter-spacing: 1px; padding: 14px 12px 6px; }
+
+  /* ===== 主区域 ===== */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 62px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); display: flex; align-items: center;
+    justify-content: space-between; padding: 0 28px;
+  }
+  .crumb { color: var(--text-sub); font-size: 13px; }
+  .crumb b { color: var(--ink); font-weight: 600; }
+  .user { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--primary) 0%, var(--vine) 130%); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; font-weight: 600; }
+  .user-name { font-weight: 600; color: var(--ink); font-size: 13.5px; }
+  .role-tag { font-size: 11px; color: var(--primary-deep); background: var(--primary-soft); border: 1px solid #DCD3F0; padding: 1px 8px; border-radius: 999px; }
+  .chev { color: var(--text-faint); font-size: 11px; }
+
+  .content { padding: 26px 28px; max-width: 1240px; width: 100%; }
+
+  /* ===== 欢迎横幅 ===== */
+  .welcome {
+    position: relative; overflow: hidden;
+    background: linear-gradient(120deg, var(--primary) 0%, var(--primary-deep) 70%, #7E6FB8 100%);
+    border-radius: var(--radius-card); padding: 26px 30px; color: #fff;
+    box-shadow: 0 10px 30px rgba(111, 95, 175, 0.28);
+  }
+  .welcome::before {
+    content: ""; position: absolute; right: -60px; top: -80px; width: 240px; height: 240px;
+    border-radius: 50%; background: rgba(255,255,255,.07);
+  }
+  .welcome::after {
+    content: ""; position: absolute; right: 60px; bottom: -70px; width: 170px; height: 170px;
+    border-radius: 50%; background: rgba(143, 191, 159, .22);
+  }
+  .welcome h2 { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+  .welcome p { margin-top: 6px; font-size: 13.5px; opacity: .88; }
+  .welcome .deco-line { position: absolute; left: 30px; bottom: 0; width: 120px; height: 3px; border-radius: 2px 2px 0 0; background: var(--vine); }
+  .welcome-tag { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 16px; font-size: 13px; }
+
+  /* ===== 统计卡片 ===== */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card);
+    padding: 18px 20px; box-shadow: var(--shadow); transition: transform .18s, box-shadow .18s; cursor: pointer;
+  }
+  .stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+  .stat-head { display: flex; align-items: center; justify-content: space-between; }
+  .stat-label { font-size: 13px; color: var(--text-sub); }
+  .stat-icon { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .stat-icon svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .si-purple { background: var(--primary-soft-2); color: var(--primary-deep); }
+  .si-vine { background: #ECF5EF; color: var(--vine-deep); }
+  .si-gold { background: #FBF4E6; color: #C98A2E; }
+  .stat-num { font-size: 26px; font-weight: 700; color: var(--ink); margin-top: 10px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+  .stat-unit { font-size: 12px; color: var(--text-faint); font-weight: 400; margin-left: 3px; }
+  .stat-trend { font-size: 11.5px; margin-top: 4px; color: var(--vine-deep); }
+
+  /* ===== 下面两栏 ===== */
+  .panels { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; margin-top: 20px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .panel-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .panel-more { font-size: 12px; color: var(--primary-deep); cursor: pointer; }
+
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 18px 20px; }
+  .quick-item {
+    display: flex; align-items: center; gap: 10px; padding: 13px 12px;
+    border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+    transition: all .18s; font-size: 13.5px; color: var(--text-main);
+  }
+  .quick-item:hover { border-color: var(--primary); background: var(--primary-soft-2); color: var(--primary-deep); }
+  .quick-item svg { width: 18px; height: 18px; stroke: var(--primary-deep); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .todo-table { width: 100%; border-collapse: collapse; }
+  .todo-table th { text-align: left; font-size: 12px; color: var(--text-faint); font-weight: 500; padding: 12px 20px 8px; }
+  .todo-table td { padding: 11px 20px; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .tag { font-size: 11.5px; padding: 2px 10px; border-radius: 999px; }
+  .tag-warn { color: #B97A1E; background: #FBF1DD; }
+  .tag-ok { color: var(--vine-deep); background: #ECF5EF; }
+  .btn-link { color: var(--primary-deep); font-size: 12.5px; cursor: pointer; font-weight: 500; }
+  .empty { padding: 26px 20px; text-align: center; color: var(--text-faint); font-size: 13px; }
+
+  @media (max-width: 1080px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .panels { grid-template-columns: 1fr; }
+    .sidebar { width: 200px; }
+  }
+  @media (max-width: 720px) {
+    .sidebar { display: none; }
+    .content { padding: 18px 14px; }
+    .quick { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">
+        <span class="petal p1"></span><span class="petal p2"></span><span class="petal p3"></span><span class="petal p4"></span><span class="petal p5"></span>
+      </div>
+      <div>
+        <div class="logo-text">勤工助学</div>
+        <div class="logo-sub">WORK-STUDY</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <div class="menu-item active">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        工作台
+      </div>
+      <div class="menu-sep">学生服务</div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        岗位浏览
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+        我的报名
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        考勤打卡
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 16l4-10 4 10"/><path d="M15 16l2.5-6 2.5 6"/><path d="M2 16h20"/></svg>
+        请假申请
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+        我的工时
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+        我的工资
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.8-4.6 4.3 1.2 6.1L12 16.9 6.4 19.8l1.2-6.1L3 9.4l6.3-.8z"/></svg>
+        信誉与评价
+      </div>
+      <div class="menu-item">
+        <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 8l7 3 7-3"/><path d="M5 16l7 3 7-3"/><path d="M5 8v8"/><path d="M19 8v8"/></svg>
+        劳动纠纷
+      </div>
+    </nav>
+  </aside>
+
+  <!-- 主区域 -->
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">工作台 <span style="margin:0 6px;color:var(--text-faint)">/</span> <b>首页</b></div>
+      <div class="user">
+        <div class="avatar">张</div>
+        <span class="user-name">张明</span>
+        <span class="role-tag">学生</span>
+        <span class="chev">▾</span>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- 欢迎横幅 -->
+      <section class="welcome">
+        <div class="deco-line"></div>
+        <h2>下午好，张明</h2>
+        <p>欢迎回来，祝你早日找到心仪的勤工助学岗位。</p>
+        <span class="welcome-tag">学生</span>
+      </section>
+
+      <!-- 统计卡片 -->
+      <section class="stats">
+        <div class="stat">
+          <div class="stat-head"><span class="stat-label">我的报名</span><span class="stat-icon si-purple"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span></div>
+          <div class="stat-num">6<span class="stat-unit">次</span></div>
+          <div class="stat-trend">▲ 比上周多 2 次</div>
+        </div>
+        <div class="stat">
+          <div class="stat-head"><span class="stat-label">工时记录</span><span class="stat-icon si-vine"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span></div>
+          <div class="stat-num">12<span class="stat-unit">小时</span></div>
+          <div class="stat-trend">▲ 本月累计</div>
+        </div>
+        <div class="stat">
+          <div class="stat-head"><span class="stat-label">工资单</span><span class="stat-icon si-purple"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span></div>
+          <div class="stat-num">3<span class="stat-unit">笔</span></div>
+          <div class="stat-trend">▲ 均已到账</div>
+        </div>
+        <div class="stat">
+          <div class="stat-head"><span class="stat-label">信誉分</span><span class="stat-icon si-gold"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.8-4.6 4.3 1.2 6.1L12 16.9 6.4 19.8l1.2-6.1L3 9.4l6.3-.8z"/></svg></span></div>
+          <div class="stat-num">100</div>
+          <div class="stat-trend">● 良好</div>
+        </div>
+      </section>
+
+      <!-- 下栏 -->
+      <section class="panels">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">快捷入口</span><span class="panel-more">全部 &gt;</span></div>
+          <div class="quick">
+            <div class="quick-item"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>岗位浏览</div>
+            <div class="quick-item"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/></svg>我的报名</div>
+            <div class="quick-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>考勤打卡</div>
+            <div class="quick-item"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>我的工时</div>
+            <div class="quick-item"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/></svg>我的工资</div>
+            <div class="quick-item"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.3.8-4.6 4.3 1.2 6.1L12 16.9 6.4 19.8l1.2-6.1L3 9.4l6.3-.8z"/></svg>信誉评价</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">我的待办</span><span class="panel-more">共 1 项</span></div>
+          <table class="todo-table">
+            <thead><tr><th>内容</th><th style="width:90px">状态</th><th style="width:64px"></th></tr></thead>
+            <tbody>
+              <tr>
+                <td>你有 1 笔工资待确认收款（图书馆图书整理助理 · ¥70.00）</td>
+                <td><span class="tag tag-warn">待确认</span></td>
+                <td><span class="btn-link">去处理</span></td>
+              </tr>
+              <tr>
+                <td>暂无待办，去浏览岗位开启勤工生活吧</td>
+                <td><span class="tag tag-ok">加油</span></td>
+                <td><span class="btn-link">去看看</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</body>
+</html>

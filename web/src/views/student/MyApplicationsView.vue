@@ -134,5 +134,5 @@ onMounted(load)
 .head { display: flex; justify-content: space-between; align-items: center; }
 .sel { width: 160px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.danger { color: #f56c6c; }
+.danger { color: var(--el-color-danger); }
 </style>

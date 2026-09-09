@@ -324,13 +324,13 @@ onMounted(async () => {
 .balance-card { flex: 0 0 auto; }
 .tool-card { flex: 1; }
 .balance { display: flex; flex-direction: column; }
-.b-label { color: #909399; font-size: 13px; margin-bottom: 6px; }
-.b-val { color: #f56c6c; font-size: 26px; font-weight: 700; }
+.b-label { color: var(--el-text-color-regular); font-size: 13px; margin-bottom: 6px; }
+.b-val { color: var(--el-color-warning-dark-2); font-size: 26px; font-weight: 700; }
 .tool { display: flex; gap: 12px; align-items: center; }
 .kw { width: 220px; }
 .sel { width: 140px; }
-.hl { color: #f56c6c; font-weight: 600; }
+.hl { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.deposit-tip { color: #909399; font-size: 12px; }
-.danger { color: #f56c6c; }
+.deposit-tip { color: var(--el-text-color-regular); font-size: 12px; }
+.danger { color: var(--el-color-danger); }
 </style>

@@ -166,6 +166,6 @@ onMounted(load)
 .head-right { display: flex; gap: 12px; }
 .sel { width: 140px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
-.hl { color: #f56c6c; font-weight: 600; }
-.danger { color: #f56c6c; }
+.hl { color: var(--primary-deep); font-weight: 600; }
+.danger { color: var(--el-color-danger); }
 </style>
