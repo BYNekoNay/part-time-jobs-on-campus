@@ -1,0 +1,23 @@
+[Unit]
+Description=Work-Study Campus Backend (Spring Boot)
+After=network.target mysql.service redis-server.service
+Wants=mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/workstudy/backend
+Environment=SPRING_PROFILES_ACTIVE=prod
+Environment=DB_USERNAME=work_app
+Environment=DB_PASSWORD=WkStudy2026
+Environment=JWT_SECRET=work-study-campus-jwt-secret-key-2026-09-09-must-be-long-enough-32b
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/workstudy/backend/work-study-server-0.1.0-SNAPSHOT.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/workstudy/app.log
+StandardError=append:/var/log/workstudy/app.err.log
+
+[Install]
+WantedBy=multi-user.target

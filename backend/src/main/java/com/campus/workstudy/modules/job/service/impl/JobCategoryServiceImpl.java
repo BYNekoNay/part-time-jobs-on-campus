@@ -1,0 +1,66 @@
+package com.campus.workstudy.modules.job.service.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campus.workstudy.common.exception.BizException;
+import com.campus.workstudy.common.result.ResultCode;
+import com.campus.workstudy.modules.job.dto.JobCategoryRequest;
+import com.campus.workstudy.modules.job.entity.JobCategory;
+import com.campus.workstudy.modules.job.mapper.JobCategoryMapper;
+import com.campus.workstudy.modules.job.service.JobCategoryService;
+import com.campus.workstudy.modules.job.vo.JobCategoryVO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class JobCategoryServiceImpl implements JobCategoryService {
+
+    private final JobCategoryMapper jobCategoryMapper;
+
+    @Override
+    public List<JobCategoryVO> listAll() {
+        List<JobCategory> list = jobCategoryMapper.selectList(Wrappers.<JobCategory>lambdaQuery()
+                .orderByAsc(JobCategory::getSortNo)
+                .orderByAsc(JobCategory::getId));
+        return list.stream().map(c -> {
+            JobCategoryVO vo = new JobCategoryVO();
+            vo.setId(c.getId());
+            vo.setCategoryName(c.getCategoryName());
+            vo.setSortNo(c.getSortNo());
+            return vo;
+        }).toList();
+    }
+
+    @Override
+    public JobCategoryVO create(Long userId, JobCategoryRequest request) {
+        Long exists = jobCategoryMapper.selectCount(Wrappers.<JobCategory>lambdaQuery()
+                .eq(JobCategory::getCategoryName, request.getCategoryName()));
+        if (exists > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
+        }
+        JobCategory category = new JobCategory();
+        category.setCategoryName(request.getCategoryName());
+        category.setSortNo(request.getSortNo());
+        jobCategoryMapper.insert(category);
+        return toVO(category);
+    }
+
+    @Override
+    public void delete(Long userId, Long id) {
+        JobCategory category = jobCategoryMapper.selectById(id);
+        if (category == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "分类不存在");
+        }
+        jobCategoryMapper.deleteById(id);
+    }
+
+    private JobCategoryVO toVO(JobCategory c) {
+        JobCategoryVO vo = new JobCategoryVO();
+        vo.setId(c.getId());
+        vo.setCategoryName(c.getCategoryName());
+        vo.setSortNo(c.getSortNo());
+        return vo;
+    }
+}

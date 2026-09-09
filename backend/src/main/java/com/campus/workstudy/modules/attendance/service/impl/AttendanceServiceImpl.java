@@ -1,0 +1,335 @@
+package com.campus.workstudy.modules.attendance.service.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campus.workstudy.common.exception.BizException;
+import com.campus.workstudy.common.result.ResultCode;
+import com.campus.workstudy.modules.application.entity.Employment;
+import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
+import com.campus.workstudy.modules.attendance.dto.AttendanceCorrectRequest;
+import com.campus.workstudy.modules.attendance.dto.CheckInRequest;
+import com.campus.workstudy.modules.attendance.dto.CheckOutRequest;
+import com.campus.workstudy.modules.attendance.entity.WorkAttendance;
+import com.campus.workstudy.modules.attendance.entity.WorkWorkhour;
+import com.campus.workstudy.modules.attendance.mapper.WorkAttendanceMapper;
+import com.campus.workstudy.modules.attendance.mapper.WorkWorkhourMapper;
+import com.campus.workstudy.modules.attendance.service.AttendanceService;
+import com.campus.workstudy.modules.attendance.vo.AttendanceVO;
+import com.campus.workstudy.modules.attendance.vo.TodayAttendanceVO;
+import com.campus.workstudy.modules.auth.entity.EmployerProfile;
+import com.campus.workstudy.modules.auth.entity.StudentProfile;
+import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
+import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
+import com.campus.workstudy.modules.job.entity.JobPosition;
+import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AttendanceServiceImpl implements AttendanceService {
+
+    private static final String ROLE_EMPLOYER = "EMPLOYER";
+    private static final String ROLE_STUDENT = "STUDENT";
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String STATUS_NORMAL = "NORMAL";
+    private static final String STATUS_PENDING = "PENDING";
+    private static final String PERIOD_DAY = "DAY";
+    private static final Set<String> CORRECTABLE = Set.of("NORMAL", "LATE", "EARLY_LEAVE", "ABSENT", "LEAVE_APPROVED");
+
+    private final WorkAttendanceMapper attendanceMapper;
+    private final WorkWorkhourMapper workhourMapper;
+    private final EmploymentMapper employmentMapper;
+    private final JobPositionMapper jobPositionMapper;
+    private final StudentProfileMapper studentProfileMapper;
+    private final EmployerProfileMapper employerProfileMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long checkIn(Long userId, CheckInRequest request) {
+        Long studentId = resolveStudentId(userId);
+        Employment employment = requireActiveEmployment(request.getEmploymentId());
+        requireStudentOfEmployment(studentId, employment);
+        LocalDate today = LocalDate.now();
+
+        WorkAttendance existing = attendanceMapper.selectOne(Wrappers.<WorkAttendance>lambdaQuery()
+                .eq(WorkAttendance::getEmploymentId, employment.getId())
+                .eq(WorkAttendance::getWorkDate, today)
+                .last("LIMIT 1"));
+        if (existing != null && existing.getCheckInTime() != null) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "今日已签到");
+        }
+        if (existing != null) {
+            existing.setCheckInTime(LocalDateTime.now());
+            if (existing.getStatus() == null || !CORRECTABLE.contains(existing.getStatus())) {
+                existing.setStatus(STATUS_NORMAL);
+            }
+            attendanceMapper.updateById(existing);
+            return existing.getId();
+        }
+        WorkAttendance attendance = new WorkAttendance();
+        attendance.setEmploymentId(employment.getId());
+        attendance.setStudentId(studentId);
+        attendance.setWorkDate(today);
+        attendance.setCheckInTime(LocalDateTime.now());
+        attendance.setStatus(STATUS_NORMAL);
+        attendanceMapper.insert(attendance);
+        return attendance.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void checkOut(Long userId, CheckOutRequest request) {
+        Long studentId = resolveStudentId(userId);
+        WorkAttendance attendance = requireAttendance(request.getAttendanceId());
+        if (!attendance.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        if (attendance.getCheckInTime() == null) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "请先签到再签退");
+        }
+        if (attendance.getCheckOutTime() != null) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "今日已签退");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (!now.isAfter(attendance.getCheckInTime())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "签退时间必须晚于签到时间");
+        }
+        attendance.setCheckOutTime(now);
+        attendanceMapper.updateById(attendance);
+        upsertDayWorkhour(studentId, attendance);
+    }
+
+    private void upsertDayWorkhour(Long studentId, WorkAttendance attendance) {
+        BigDecimal hours = computeHours(attendance.getCheckInTime(), attendance.getCheckOutTime());
+        WorkWorkhour day = workhourMapper.selectOne(Wrappers.<WorkWorkhour>lambdaQuery()
+                .eq(WorkWorkhour::getEmploymentId, attendance.getEmploymentId())
+                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
+                .eq(WorkWorkhour::getPeriodStart, attendance.getWorkDate())
+                .last("LIMIT 1"));
+        if (day != null) {
+            day.setWorkHours(hours);
+            if (!"CONFIRMED".equals(day.getConfirmStatus())) {
+                day.setConfirmStatus(STATUS_PENDING);
+            }
+            workhourMapper.updateById(day);
+            return;
+        }
+        WorkWorkhour wh = new WorkWorkhour();
+        wh.setEmploymentId(attendance.getEmploymentId());
+        wh.setStudentId(studentId);
+        wh.setStatPeriod(PERIOD_DAY);
+        wh.setPeriodStart(attendance.getWorkDate());
+        wh.setPeriodEnd(attendance.getWorkDate());
+        wh.setWorkHours(hours);
+        wh.setConfirmStatus(STATUS_PENDING);
+        workhourMapper.insert(wh);
+    }
+
+    @Override
+    public Page<AttendanceVO> page(Long userId, String userType, Long employmentId,
+                                   LocalDate startDate, LocalDate endDate, Long page, Long size) {
+        var wrapper = Wrappers.<WorkAttendance>lambdaQuery();
+        if (ROLE_STUDENT.equals(userType)) {
+            wrapper.eq(WorkAttendance::getStudentId, resolveStudentId(userId));
+        } else if (ROLE_EMPLOYER.equals(userType)) {
+            Set<Long> empIds = employmentIdsOfEmployer(resolveEmployerId(userId));
+            if (empIds.isEmpty()) {
+                empIds = Set.of(-1L);
+            }
+            wrapper.in(WorkAttendance::getEmploymentId, empIds);
+        }
+        wrapper.eq(employmentId != null, WorkAttendance::getEmploymentId, employmentId)
+                .ge(startDate != null, WorkAttendance::getWorkDate, startDate)
+                .le(endDate != null, WorkAttendance::getWorkDate, endDate)
+                .orderByDesc(WorkAttendance::getWorkDate)
+                .orderByDesc(WorkAttendance::getId);
+
+        Page<WorkAttendance> paged = attendanceMapper.selectPage(new Page<>(page, size), wrapper);
+        List<AttendanceVO> records = toVOList(paged.getRecords());
+        Page<AttendanceVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
+        voPage.setRecords(records);
+        return voPage;
+    }
+
+    @Override
+    public List<TodayAttendanceVO> today(Long userId) {
+        Long studentId = resolveStudentId(userId);
+        List<Employment> employments = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getStudentId, studentId)
+                .eq(Employment::getStatus, STATUS_ACTIVE));
+        if (employments.isEmpty()) {
+            return List.of();
+        }
+        LocalDate today = LocalDate.now();
+        Set<Long> empIds = employments.stream().map(Employment::getId).collect(Collectors.toSet());
+        List<WorkAttendance> todayAtt = attendanceMapper.selectList(Wrappers.<WorkAttendance>lambdaQuery()
+                .in(WorkAttendance::getEmploymentId, empIds)
+                .eq(WorkAttendance::getWorkDate, today));
+        Map<Long, WorkAttendance> attMap = todayAtt.stream()
+                .collect(Collectors.toMap(WorkAttendance::getEmploymentId, a -> a));
+        Set<Long> jobIds = employments.stream().map(Employment::getJobId).collect(Collectors.toSet());
+        Map<Long, JobPosition> jobMap = jobPositionMapper.selectBatchIds(jobIds).stream()
+                .collect(Collectors.toMap(JobPosition::getId, j -> j));
+        Set<Long> employerIds = employments.stream().map(Employment::getEmployerId).collect(Collectors.toSet());
+        Map<Long, String> unitNames = employerProfileMapper.selectBatchIds(employerIds).stream()
+                .collect(Collectors.toMap(EmployerProfile::getId, EmployerProfile::getUnitName, (a, b) -> a));
+
+        List<TodayAttendanceVO> result = new java.util.ArrayList<>();
+        for (Employment employment : employments) {
+            TodayAttendanceVO vo = new TodayAttendanceVO();
+            vo.setEmploymentId(employment.getId());
+            vo.setSalaryStandard(employment.getSalaryStandard());
+            JobPosition job = jobMap.get(employment.getJobId());
+            if (job != null) {
+                vo.setJobName(job.getJobName());
+                vo.setUnitName(unitNames.get(employment.getEmployerId()));
+            }
+            WorkAttendance att = attMap.get(employment.getId());
+            if (att != null) {
+                vo.setAttendanceId(att.getId());
+                vo.setCheckInTime(att.getCheckInTime());
+                vo.setCheckOutTime(att.getCheckOutTime());
+                vo.setStatus(att.getStatus());
+            }
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void correct(Long userId, Long attendanceId, AttendanceCorrectRequest request) {
+        WorkAttendance attendance = requireAttendance(attendanceId);
+        Long employerId = resolveEmployerId(userId);
+        Employment employment = employmentMapper.selectById(attendance.getEmploymentId());
+        if (employment == null || !employment.getEmployerId().equals(employerId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权修正其他单位的考勤", 403);
+        }
+        if (!CORRECTABLE.contains(request.getStatus())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "不支持的考勤状态: " + request.getStatus());
+        }
+        attendance.setStatus(request.getStatus());
+        attendance.setUnitRemark(request.getUnitRemark());
+        attendance.setCorrectedBy(userId);
+        attendance.setCorrectedTime(LocalDateTime.now());
+        attendanceMapper.updateById(attendance);
+    }
+
+    // ===================== 内部方法 =====================
+
+    private BigDecimal computeHours(LocalDateTime from, LocalDateTime to) {
+        if (from == null || to == null) {
+            return BigDecimal.ZERO;
+        }
+        double hours = Duration.between(from, to).toMinutes() / 60.0;
+        return BigDecimal.valueOf(hours).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private List<AttendanceVO> toVOList(List<WorkAttendance> attendances) {
+        if (attendances.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> empIds = attendances.stream().map(WorkAttendance::getEmploymentId).collect(Collectors.toSet());
+        Map<Long, Employment> empMap = employmentMapper.selectBatchIds(empIds).stream()
+                .collect(Collectors.toMap(Employment::getId, e -> e));
+        Set<Long> jobIds = empMap.values().stream().map(Employment::getJobId).collect(Collectors.toSet());
+        Map<Long, JobPosition> jobMap = jobIds.isEmpty() ? Map.of()
+                : jobPositionMapper.selectBatchIds(jobIds).stream()
+                        .collect(Collectors.toMap(JobPosition::getId, j -> j));
+        Set<Long> employerIds = empMap.values().stream().map(Employment::getEmployerId).collect(Collectors.toSet());
+        Map<Long, String> unitNames = employerIds.isEmpty() ? Map.of()
+                : employerProfileMapper.selectBatchIds(employerIds).stream()
+                        .collect(Collectors.toMap(EmployerProfile::getId, EmployerProfile::getUnitName, (a, b) -> a));
+        Set<Long> studentIds = attendances.stream().map(WorkAttendance::getStudentId).collect(Collectors.toSet());
+        Map<Long, String> studentNames = studentIds.isEmpty() ? Map.of()
+                : studentProfileMapper.selectBatchIds(studentIds).stream()
+                        .collect(Collectors.toMap(StudentProfile::getId, StudentProfile::getName, (a, b) -> a));
+        return attendances.stream().map(a -> {
+            AttendanceVO vo = new AttendanceVO();
+            vo.setId(a.getId());
+            vo.setEmploymentId(a.getEmploymentId());
+            vo.setStudentId(a.getStudentId());
+            vo.setStudentName(studentNames.get(a.getStudentId()));
+            vo.setWorkDate(a.getWorkDate());
+            vo.setCheckInTime(a.getCheckInTime());
+            vo.setCheckOutTime(a.getCheckOutTime());
+            vo.setWorkHours(computeHours(a.getCheckInTime(), a.getCheckOutTime()));
+            vo.setStatus(a.getStatus());
+            vo.setUnitRemark(a.getUnitRemark());
+            vo.setCorrectedBy(a.getCorrectedBy());
+            vo.setCorrectedTime(a.getCorrectedTime());
+            Employment employment = empMap.get(a.getEmploymentId());
+            if (employment != null) {
+                vo.setUnitName(unitNames.get(employment.getEmployerId()));
+                JobPosition job = jobMap.get(employment.getJobId());
+                if (job != null) {
+                    vo.setJobName(job.getJobName());
+                }
+            }
+            return vo;
+        }).toList();
+    }
+
+    private Set<Long> employmentIdsOfEmployer(Long employerId) {
+        return employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
+                        .eq(Employment::getEmployerId, employerId))
+                .stream().map(Employment::getId).collect(Collectors.toSet());
+    }
+
+    private Employment requireActiveEmployment(Long employmentId) {
+        Employment employment = employmentMapper.selectById(employmentId);
+        if (employment == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "雇佣记录不存在");
+        }
+        if (!STATUS_ACTIVE.equals(employment.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "当前雇佣关系非生效状态，不可考勤");
+        }
+        return employment;
+    }
+
+    private void requireStudentOfEmployment(Long studentId, Employment employment) {
+        if (!employment.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+    }
+
+    private WorkAttendance requireAttendance(Long attendanceId) {
+        WorkAttendance attendance = attendanceMapper.selectById(attendanceId);
+        if (attendance == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "考勤记录不存在");
+        }
+        return attendance;
+    }
+
+    private Long resolveStudentId(Long userId) {
+        StudentProfile profile = studentProfileMapper.selectOne(
+                Wrappers.<StudentProfile>lambdaQuery().eq(StudentProfile::getUserId, userId));
+        if (profile == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "学生档案不存在");
+        }
+        return profile.getId();
+    }
+
+    private Long resolveEmployerId(Long userId) {
+        EmployerProfile profile = employerProfileMapper.selectOne(
+                Wrappers.<EmployerProfile>lambdaQuery().eq(EmployerProfile::getUserId, userId));
+        if (profile == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
+        }
+        return profile.getId();
+    }
+}

@@ -1,0 +1,4 @@
+CREATE DATABASE IF NOT EXISTS work_study DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'work_app'@'localhost' IDENTIFIED BY 'WkStudy2026';
+GRANT ALL PRIVILEGES ON work_study.* TO 'work_app'@'localhost';
+FLUSH PRIVILEGES;

@@ -1,4 +1,4 @@
--- =====================================================================
+﻿-- =====================================================================
 -- 高校勤工助学管理系统 seed.sql（演示/种子数据）
 -- 版本：V1.0 ｜ 日期：2026-09 ｜ 对应文档：《数据库表清单》V1.0
 -- 用法：先执行 schema.sql，再执行本脚本；全部使用固定 id 保证演示可复现
@@ -14,20 +14,20 @@ USE `work_study`;
 SET NAMES utf8mb4;
 
 -- 演示用 BCrypt 密文（明文：password）
--- $2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW
+-- $2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW
 
 -- ---------------------------------------------------------------------
 -- 1. 账号与角色
 -- ---------------------------------------------------------------------
 INSERT INTO `sys_user` (`id`,`username`,`password`,`nickname`,`phone`,`user_type`,`status`) VALUES
-(1,'admin','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','系统管理员','13900000000','ADMIN','ACTIVE'),
-(2,'stu01','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','张明','13800000001','STUDENT','ACTIVE'),
-(3,'stu02','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','李华','13800000002','STUDENT','ACTIVE'),
-(4,'stu03','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','王芳','13800000003','STUDENT','ACTIVE'),
-(5,'lib01','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','校图书馆','13900000001','EMPLOYER','ACTIVE'),
-(6,'lab01','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','物理实验室','13900000002','EMPLOYER','ACTIVE'),
-(7,'corp01','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','华晨科技','13900000003','EMPLOYER','ACTIVE'),
-(8,'office01','$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW','创新创业学院办公室','13900000004','EMPLOYER','ACTIVE');
+(1,'admin','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','系统管理员','13900000000','ADMIN','ACTIVE'),
+(2,'stu01','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','张明','13800000001','STUDENT','ACTIVE'),
+(3,'stu02','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','李华','13800000002','STUDENT','ACTIVE'),
+(4,'stu03','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','王芳','13800000003','STUDENT','ACTIVE'),
+(5,'lib01','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','校图书馆','13900000001','EMPLOYER','ACTIVE'),
+(6,'lab01','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','物理实验室','13900000002','EMPLOYER','ACTIVE'),
+(7,'corp01','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','华晨科技','13900000003','EMPLOYER','ACTIVE'),
+(8,'office01','$2a$10$1J7WCf5NIhkDIMY4iZqAzOCYv689mMK/jt0Ui281hcLCcunW4NQqW','创新创业学院办公室','13900000004','EMPLOYER','ACTIVE');
 
 INSERT INTO `sys_role` (`id`,`role_code`,`role_name`) VALUES
 (1,'STUDENT','学生'),
@@ -229,3 +229,4 @@ INSERT INTO `work_recommend_pref` (`student_id`,`hobbies`,`expected_job_types`,`
 --   SELECT COUNT(*) FROM work_application WHERE deleted=0;              -- 5
 --   SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='work_study';  -- 36
 -- =====================================================================
+

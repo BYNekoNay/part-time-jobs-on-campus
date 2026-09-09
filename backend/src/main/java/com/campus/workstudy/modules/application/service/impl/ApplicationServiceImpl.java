@@ -1,0 +1,504 @@
+package com.campus.workstudy.modules.application.service.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campus.workstudy.common.exception.BizException;
+import com.campus.workstudy.common.result.ResultCode;
+import com.campus.workstudy.modules.application.dto.AppealAuditRequest;
+import com.campus.workstudy.modules.application.dto.AppealCreateRequest;
+import com.campus.workstudy.modules.application.dto.ApplicationBatchReviewRequest;
+import com.campus.workstudy.modules.application.dto.ApplicationConfirmRequest;
+import com.campus.workstudy.modules.application.dto.ApplicationCreateRequest;
+import com.campus.workstudy.modules.application.dto.ApplicationReviewRequest;
+import com.campus.workstudy.modules.application.entity.Application;
+import com.campus.workstudy.modules.application.entity.ApplicationAppeal;
+import com.campus.workstudy.modules.application.entity.Employment;
+import com.campus.workstudy.modules.application.mapper.ApplicationAppealMapper;
+import com.campus.workstudy.modules.application.mapper.ApplicationMapper;
+import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
+import com.campus.workstudy.modules.application.service.ApplicationService;
+import com.campus.workstudy.modules.application.vo.AppealVO;
+import com.campus.workstudy.modules.application.vo.ApplicationVO;
+import com.campus.workstudy.modules.auth.entity.EmployerProfile;
+import com.campus.workstudy.modules.auth.entity.StudentProfile;
+import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
+import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
+import com.campus.workstudy.modules.job.entity.JobPosition;
+import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ApplicationServiceImpl implements ApplicationService {
+
+    private static final String ROLE_ADMIN = "ADMIN";
+    private static final String ROLE_EMPLOYER = "EMPLOYER";
+    private static final String ROLE_STUDENT = "STUDENT";
+    private static final String STATUS_PUBLISHED = "PUBLISHED";
+    private static final String STATUS_PENDING_REVIEW = "PENDING_REVIEW";
+    private static final String STATUS_AWAIT_CONFIRM = "AWAIT_STUDENT_CONFIRM";
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String STATUS_UNIT_REJECTED = "UNIT_REJECTED";
+    private static final String STATUS_CANCELLED = "CANCELLED";
+    private static final String STATUS_APPEALING = "APPEALING";
+    private static final String APPEAL_OPEN = "PENDING_REVIEW";
+    private static final int CONFIRM_TIMEOUT_HOURS = 24;
+    private static final int APPEAL_VALID_DAYS = 7;
+
+    private final ApplicationMapper applicationMapper;
+    private final ApplicationAppealMapper appealMapper;
+    private final EmploymentMapper employmentMapper;
+    private final JobPositionMapper jobPositionMapper;
+    private final StudentProfileMapper studentProfileMapper;
+    private final EmployerProfileMapper employerProfileMapper;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long create(Long userId, ApplicationCreateRequest request) {
+        Long studentId = resolveStudentId(userId);
+        JobPosition job = jobPositionMapper.selectById(request.getJobId());
+        if (job == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "岗位不存在");
+        }
+        if (!STATUS_PUBLISHED.equals(job.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位未在招聘中");
+        }
+        Long activeCount = applicationMapper.selectCount(Wrappers.<Application>lambdaQuery()
+                .eq(Application::getStudentId, studentId)
+                .eq(Application::getJobId, request.getJobId())
+                .in(Application::getStatus, List.of(
+                        STATUS_PENDING_REVIEW, STATUS_AWAIT_CONFIRM, STATUS_ACTIVE, STATUS_APPEALING)));
+        if (activeCount > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "您已报名该岗位，请勿重复报名");
+        }
+
+        Application application = new Application();
+        application.setJobId(request.getJobId());
+        application.setStudentId(studentId);
+        application.setResumeId(request.getResumeId());
+        application.setApplyReason(request.getApplyReason());
+        application.setPersonalStrengths(request.getPersonalStrengths());
+        application.setFreeTime(request.getFreeTime());
+        application.setStatus(STATUS_PENDING_REVIEW);
+        applicationMapper.insert(application);
+        return application.getId();
+    }
+
+    @Override
+    public Page<ApplicationVO> page(Long userId, String userType, String status, String jobId, Long page, Long size) {
+        var wrapper = Wrappers.<Application>lambdaQuery();
+        if (ROLE_STUDENT.equals(userType)) {
+            wrapper.eq(Application::getStudentId, resolveStudentId(userId));
+        } else if (ROLE_EMPLOYER.equals(userType)) {
+            Long employerId = resolveEmployerId(userId);
+            Set<Long> jobIds = jobIdsOfEmployer(employerId);
+            if (jobIds.isEmpty()) {
+                jobIds = Set.of(-1L);
+            }
+            wrapper.in(Application::getJobId, jobIds);
+        }
+        wrapper.eq(StringUtils.hasText(status), Application::getStatus, status)
+                .eq(org.springframework.util.StringUtils.hasText(jobId), Application::getJobId, Long.valueOf(jobId))
+                .orderByDesc(Application::getId);
+
+        Page<Application> paged = applicationMapper.selectPage(new Page<>(page, size), wrapper);
+        List<ApplicationVO> records = toVOList(paged.getRecords());
+        Page<ApplicationVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
+        voPage.setRecords(records);
+        return voPage;
+    }
+
+    @Override
+    public ApplicationVO detail(Long userId, String userType, Long applicationId) {
+        Application application = requireApplication(applicationId);
+        checkViewPermission(userId, userType, application);
+        return toVO(application);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long userId, Long applicationId) {
+        Long studentId = resolveStudentId(userId);
+        Application application = requireApplication(applicationId);
+        if (!application.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        if (!STATUS_PENDING_REVIEW.equals(application.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核报名可撤销");
+        }
+        Application update = new Application();
+        update.setId(applicationId);
+        update.setStatus(STATUS_CANCELLED);
+        applicationMapper.updateById(update);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void review(Long userId, ApplicationReviewRequest request) {
+        doReview(userId, request.getApplicationId(), request.getApproved(), request.getRejectReason());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchReview(Long userId, ApplicationBatchReviewRequest request) {
+        int count = 0;
+        for (Long applicationId : request.getApplicationIds()) {
+            doReview(userId, applicationId, request.getApproved(), request.getRejectReason());
+            count++;
+        }
+        return count;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void confirm(Long userId, Long applicationId, ApplicationConfirmRequest request) {
+        Long studentId = resolveStudentId(userId);
+        Application application = requireApplication(applicationId);
+        if (!application.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        if (!STATUS_AWAIT_CONFIRM.equals(application.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "当前状态无需确认录用");
+        }
+        if (application.getConfirmDeadline() != null && application.getConfirmDeadline().isBefore(LocalDateTime.now())) {
+            expireOne(application);
+            throw new BizException(ResultCode.ILLEGAL_STATE, "确认已超时，名额已释放");
+        }
+        Application update = new Application();
+        update.setId(applicationId);
+        if (Boolean.TRUE.equals(request.getConfirmed())) {
+            update.setStatus(STATUS_ACTIVE);
+            update.setConfirmTime(LocalDateTime.now());
+            createEmployment(application);
+        } else {
+            update.setStatus(STATUS_CANCELLED);
+            update.setConfirmTime(LocalDateTime.now());
+            releaseSlot(application.getJobId());
+        }
+        applicationMapper.updateById(update);
+    }
+
+    private void createEmployment(Application application) {
+        JobPosition job = jobPositionMapper.selectById(application.getJobId());
+        if (job == null) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位不存在，无法生成雇佣记录");
+        }
+        Employment existing = employmentMapper.selectOne(Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getApplicationId, application.getId()).last("LIMIT 1"));
+        if (existing != null) {
+            return;
+        }
+        Employment employment = new Employment();
+        employment.setApplicationId(application.getId());
+        employment.setJobId(application.getJobId());
+        employment.setStudentId(application.getStudentId());
+        employment.setEmployerId(job.getEmployerId());
+        employment.setSalaryStandard(job.getSalaryStandard());
+        employment.setSettlementType(job.getSettlementType());
+        employment.setStatus(STATUS_ACTIVE);
+        employment.setStartTime(LocalDateTime.now());
+        employmentMapper.insert(employment);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long submitAppeal(Long userId, AppealCreateRequest request) {
+        Long studentId = resolveStudentId(userId);
+        Application application = requireApplication(request.getApplicationId());
+        if (!application.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        if (!STATUS_UNIT_REJECTED.equals(application.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅被单位拒绝的报名可申诉");
+        }
+        ApplicationAppeal exists = appealMapper.selectOne(Wrappers.<ApplicationAppeal>lambdaQuery()
+                .eq(ApplicationAppeal::getApplicationId, request.getApplicationId())
+                .eq(ApplicationAppeal::getStatus, APPEAL_OPEN)
+                .last("LIMIT 1"));
+        if (exists != null) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该报名已有进行中的申诉");
+        }
+
+        ApplicationAppeal appeal = new ApplicationAppeal();
+        appeal.setApplicationId(request.getApplicationId());
+        appeal.setStudentId(studentId);
+        appeal.setReason(request.getReason());
+        appeal.setStatus(APPEAL_OPEN);
+        appeal.setDeadline(LocalDateTime.now().plusDays(APPEAL_VALID_DAYS));
+        appealMapper.insert(appeal);
+
+        Application update = new Application();
+        update.setId(application.getId());
+        update.setStatus(STATUS_APPEALING);
+        applicationMapper.updateById(update);
+        return appeal.getId();
+    }
+
+    @Override
+    public Page<AppealVO> pageAppeals(Long userId, String userType, String status, Long page, Long size) {
+        var wrapper = Wrappers.<ApplicationAppeal>lambdaQuery();
+        if (ROLE_STUDENT.equals(userType)) {
+            wrapper.eq(ApplicationAppeal::getStudentId, resolveStudentId(userId));
+        } else if (ROLE_EMPLOYER.equals(userType)) {
+            wrapper.eq(ApplicationAppeal::getId, -1L); // 单位不可见
+        }
+        wrapper.eq(StringUtils.hasText(status), ApplicationAppeal::getStatus, status)
+                .orderByDesc(ApplicationAppeal::getId);
+        Page<ApplicationAppeal> paged = appealMapper.selectPage(new Page<>(page, size), wrapper);
+        List<AppealVO> records = toAppealVOList(paged.getRecords());
+        Page<AppealVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
+        voPage.setRecords(records);
+        return voPage;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void auditAppeal(Long userId, AppealAuditRequest request) {
+        ApplicationAppeal appeal = appealMapper.selectById(request.getAppealId());
+        if (appeal == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "申诉不存在");
+        }
+        if (!APPEAL_OPEN.equals(appeal.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
+        }
+        ApplicationAppeal update = new ApplicationAppeal();
+        update.setId(appeal.getId());
+        update.setAdminRemark(request.getAdminRemark());
+        update.setStatus(Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED");
+        appealMapper.updateById(update);
+
+        Application application = applicationMapper.selectById(appeal.getApplicationId());
+        if (application != null) {
+            Application appUpdate = new Application();
+            appUpdate.setId(application.getId());
+            if (Boolean.TRUE.equals(request.getApproved())) {
+                appUpdate.setStatus(STATUS_PENDING_REVIEW);
+                appUpdate.setRejectReason(null);
+            } else {
+                appUpdate.setStatus(STATUS_UNIT_REJECTED);
+            }
+            applicationMapper.updateById(appUpdate);
+        }
+    }
+
+    @Override
+    @Scheduled(fixedDelay = 60000, initialDelay = 30000)
+    @Transactional(rollbackFor = Exception.class)
+    public int releaseExpiredConfirmations() {
+        List<Application> expired = applicationMapper.selectList(Wrappers.<Application>lambdaQuery()
+                .eq(Application::getStatus, STATUS_AWAIT_CONFIRM)
+                .lt(Application::getConfirmDeadline, LocalDateTime.now()));
+        int count = 0;
+        for (Application application : expired) {
+            expireOne(application);
+            count++;
+        }
+        return count;
+    }
+
+    // ===================== 内部方法 =====================
+
+    private void doReview(Long userId, Long applicationId, Boolean approved, String rejectReason) {
+        Long employerId = resolveEmployerId(userId);
+        Application application = requireApplication(applicationId);
+        JobPosition job = jobPositionMapper.selectById(application.getJobId());
+        if (job == null || !job.getEmployerId().equals(employerId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权审核他人单位岗位的报名", 403);
+        }
+        if (!STATUS_PENDING_REVIEW.equals(application.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核报名可被审核");
+        }
+        Application update = new Application();
+        update.setId(applicationId);
+        if (Boolean.TRUE.equals(approved)) {
+            if (application.getJobId() != null && !tryOccupySlot(application.getJobId())) {
+                throw new BizException(ResultCode.DATA_CONFLICT, "岗位名额已满");
+            }
+            update.setStatus(STATUS_AWAIT_CONFIRM);
+            update.setConfirmDeadline(LocalDateTime.now().plusHours(CONFIRM_TIMEOUT_HOURS));
+            update.setAuditTime(LocalDateTime.now());
+            update.setRejectReason(null);
+        } else {
+            if (!StringUtils.hasText(rejectReason)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "拒绝报名必须填写原因");
+            }
+            update.setStatus(STATUS_UNIT_REJECTED);
+            update.setRejectReason(rejectReason);
+            update.setAuditTime(LocalDateTime.now());
+        }
+        applicationMapper.updateById(update);
+    }
+
+    private void expireOne(Application application) {
+        Application update = new Application();
+        update.setId(application.getId());
+        update.setStatus(STATUS_CANCELLED);
+        update.setConfirmTime(LocalDateTime.now());
+        applicationMapper.updateById(update);
+        releaseSlot(application.getJobId());
+    }
+
+    private boolean tryOccupySlot(Long jobId) {
+        int rows = jobPositionMapper.update(null, Wrappers.<JobPosition>lambdaUpdate()
+                .setSql("hired_count = hired_count + 1")
+                .eq(JobPosition::getId, jobId)
+                .apply("hired_count < recruit_count"));
+        return rows > 0;
+    }
+
+    private void releaseSlot(Long jobId) {
+        jobPositionMapper.update(null, Wrappers.<JobPosition>lambdaUpdate()
+                .setSql("hired_count = hired_count - 1")
+                .eq(JobPosition::getId, jobId)
+                .apply("hired_count > 0"));
+    }
+
+    private Set<Long> jobIdsOfEmployer(Long employerId) {
+        return jobPositionMapper.selectList(Wrappers.<JobPosition>lambdaQuery()
+                        .eq(JobPosition::getEmployerId, employerId))
+                .stream().map(JobPosition::getId).collect(Collectors.toSet());
+    }
+
+    private void checkViewPermission(Long userId, String userType, Application application) {
+        if (ROLE_STUDENT.equals(userType)) {
+            if (!application.getStudentId().equals(resolveStudentId(userId))) {
+                throw new BizException(ResultCode.FORBIDDEN, "无权查看", 403);
+            }
+        } else if (ROLE_EMPLOYER.equals(userType)) {
+            JobPosition job = jobPositionMapper.selectById(application.getJobId());
+            if (job == null || !job.getEmployerId().equals(resolveEmployerId(userId))) {
+                throw new BizException(ResultCode.FORBIDDEN, "无权查看", 403);
+            }
+        }
+    }
+
+    private Application requireApplication(Long applicationId) {
+        Application application = applicationMapper.selectById(applicationId);
+        if (application == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "报名不存在");
+        }
+        return application;
+    }
+
+    private List<ApplicationVO> toVOList(List<Application> applications) {
+        if (applications.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> jobIds = applications.stream().map(Application::getJobId).collect(Collectors.toSet());
+        Map<Long, JobPosition> jobMap = jobPositionMapper.selectBatchIds(jobIds).stream()
+                .collect(Collectors.toMap(JobPosition::getId, j -> j));
+        Map<Long, String> unitNames = unitNamesOf(jobMap.values().stream().map(JobPosition::getEmployerId).collect(Collectors.toSet()));
+        Set<Long> studentIds = applications.stream().map(Application::getStudentId).collect(Collectors.toSet());
+        Map<Long, String> studentNames = studentNamesOf(studentIds);
+        return applications.stream().map(a -> toVO(a, jobMap, unitNames, studentNames)).toList();
+    }
+
+    private ApplicationVO toVO(Application application) {
+        return toVO(application, null, Map.of(), Map.of());
+    }
+
+    private ApplicationVO toVO(Application a, Map<Long, JobPosition> jobMap,
+                               Map<Long, String> unitNames, Map<Long, String> studentNames) {
+        ApplicationVO vo = new ApplicationVO();
+        vo.setId(a.getId());
+        vo.setJobId(a.getJobId());
+        vo.setStudentId(a.getStudentId());
+        vo.setApplyReason(a.getApplyReason());
+        vo.setPersonalStrengths(a.getPersonalStrengths());
+        vo.setFreeTime(a.getFreeTime());
+        vo.setStatus(a.getStatus());
+        vo.setRejectReason(a.getRejectReason());
+        vo.setConfirmDeadline(a.getConfirmDeadline());
+        vo.setConfirmTime(a.getConfirmTime());
+        vo.setAuditTime(a.getAuditTime());
+        vo.setCreateTime(a.getCreateTime());
+        JobPosition job = jobMap == null ? null : jobMap.get(a.getJobId());
+        if (job != null) {
+            vo.setJobName(job.getJobName());
+            vo.setSalaryStandard(job.getSalaryStandard());
+            vo.setWorkLocation(job.getWorkLocation());
+            vo.setUnitName(unitNames.get(job.getEmployerId()));
+        }
+        vo.setStudentName(studentNames.get(a.getStudentId()));
+        return vo;
+    }
+
+    private List<AppealVO> toAppealVOList(List<ApplicationAppeal> appeals) {
+        if (appeals.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> applicationIds = appeals.stream().map(ApplicationAppeal::getApplicationId).collect(Collectors.toSet());
+        Map<Long, Application> appMap = applicationMapper.selectBatchIds(applicationIds).stream()
+                .collect(Collectors.toMap(Application::getId, a -> a));
+        Set<Long> jobIds = appMap.values().stream().map(Application::getJobId).collect(Collectors.toSet());
+        Map<Long, JobPosition> jobMap = jobPositionMapper.selectBatchIds(jobIds).stream()
+                .collect(Collectors.toMap(JobPosition::getId, j -> j));
+        Set<Long> studentIds = appeals.stream().map(ApplicationAppeal::getStudentId).collect(Collectors.toSet());
+        Map<Long, String> studentNames = studentNamesOf(studentIds);
+        return appeals.stream().map(a -> {
+            AppealVO vo = new AppealVO();
+            vo.setId(a.getId());
+            vo.setApplicationId(a.getApplicationId());
+            vo.setStudentId(a.getStudentId());
+            vo.setReason(a.getReason());
+            vo.setStatus(a.getStatus());
+            vo.setAdminRemark(a.getAdminRemark());
+            vo.setDeadline(a.getDeadline());
+            vo.setCreateTime(a.getCreateTime());
+            vo.setStudentName(studentNames.get(a.getStudentId()));
+            Application application = appMap.get(a.getApplicationId());
+            if (application != null) {
+                JobPosition job = jobMap.get(application.getJobId());
+                if (job != null) {
+                    vo.setJobId(job.getId());
+                    vo.setJobName(job.getJobName());
+                }
+            }
+            return vo;
+        }).toList();
+    }
+
+    private Map<Long, String> unitNamesOf(Set<Long> employerIds) {
+        if (employerIds.isEmpty()) {
+            return Map.of();
+        }
+        return employerProfileMapper.selectBatchIds(employerIds).stream()
+                .collect(Collectors.toMap(EmployerProfile::getId, EmployerProfile::getUnitName, (a, b) -> a));
+    }
+
+    private Map<Long, String> studentNamesOf(Set<Long> studentIds) {
+        if (studentIds.isEmpty()) {
+            return Map.of();
+        }
+        return studentProfileMapper.selectBatchIds(studentIds).stream()
+                .collect(Collectors.toMap(StudentProfile::getId, StudentProfile::getName, (a, b) -> a));
+    }
+
+    private Long resolveStudentId(Long userId) {
+        StudentProfile profile = studentProfileMapper.selectOne(
+                Wrappers.<StudentProfile>lambdaQuery().eq(StudentProfile::getUserId, userId));
+        if (profile == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "学生档案不存在");
+        }
+        return profile.getId();
+    }
+
+    private Long resolveEmployerId(Long userId) {
+        EmployerProfile profile = employerProfileMapper.selectOne(
+                Wrappers.<EmployerProfile>lambdaQuery().eq(EmployerProfile::getUserId, userId));
+        if (profile == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
+        }
+        return profile.getId();
+    }
+}

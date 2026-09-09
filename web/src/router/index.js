@@ -1,0 +1,178 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '@/stores/user'
+
+const routes = [
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/login/LoginView.vue'),
+    meta: { public: true, title: '登录' }
+  },
+  {
+    path: '/',
+    component: () => import('@/layout/MainLayout.vue'),
+    redirect: '/dashboard',
+    children: [
+      {
+        path: 'dashboard',
+        name: 'Dashboard',
+        component: () => import('@/views/dashboard/DashboardView.vue'),
+        meta: { title: '工作台' }
+      },
+      {
+        path: 'jobs',
+        name: 'Jobs',
+        component: () => import('@/views/jobs/JobListView.vue'),
+        meta: { title: '岗位浏览' }
+      },
+      {
+        path: 'my-applications',
+        name: 'MyApplications',
+        component: () => import('@/views/student/MyApplicationsView.vue'),
+        meta: { title: '我的报名' }
+      },
+      {
+        path: 'employer-jobs',
+        name: 'EmployerJobs',
+        component: () => import('@/views/employer/EmployerJobsView.vue'),
+        meta: { title: '岗位管理' }
+      },
+      {
+        path: 'employer-applications',
+        name: 'EmployerApplications',
+        component: () => import('@/views/employer/EmployerApplicationsView.vue'),
+        meta: { title: '报名审核' }
+      },
+      {
+        path: 'admin-jobs',
+        name: 'AdminJobs',
+        component: () => import('@/views/admin/AdminJobsView.vue'),
+        meta: { title: '岗位审核' }
+      },
+      {
+        path: 'admin-employers',
+        name: 'AdminEmployers',
+        component: () => import('@/views/admin/AdminEmployersView.vue'),
+        meta: { title: '单位审核' }
+      },
+      // 学生端考勤/工时
+      {
+        path: 'attendance-check',
+        name: 'AttendanceCheck',
+        component: () => import('@/views/attendance/AttendanceCheckView.vue'),
+        meta: { title: '考勤打卡' }
+      },
+      {
+        path: 'leave-apply',
+        name: 'LeaveApply',
+        component: () => import('@/views/attendance/LeaveApplyView.vue'),
+        meta: { title: '请假申请' }
+      },
+      {
+        path: 'workhour-query',
+        name: 'WorkhourQuery',
+        component: () => import('@/views/attendance/WorkhourQueryView.vue'),
+        meta: { title: '我的工时' }
+      },
+      // 用工单位端
+      {
+        path: 'employer-attendance',
+        name: 'EmployerAttendance',
+        component: () => import('@/views/attendance/AttendanceManageView.vue'),
+        meta: { title: '考勤管理' }
+      },
+      {
+        path: 'employer-leaves',
+        name: 'EmployerLeaves',
+        component: () => import('@/views/attendance/LeaveManageView.vue'),
+        meta: { title: '请假审核' }
+      },
+      {
+        path: 'employer-workhours',
+        name: 'EmployerWorkhours',
+        component: () => import('@/views/attendance/WorkhourConfirmView.vue'),
+        meta: { title: '工时确认' }
+      },
+      // 学生工资
+      {
+        path: 'my-salary',
+        name: 'StudentSalary',
+        component: () => import('@/views/salary/StudentSalaryView.vue'),
+        meta: { title: '我的工资' }
+      },
+      // 用工单位工资
+      {
+        path: 'employer-salary',
+        name: 'EmployerSalary',
+        component: () => import('@/views/salary/EmployerSalaryView.vue'),
+        meta: { title: '工资结算' }
+      },
+      // 管理员工资审核
+      {
+        path: 'admin-salary',
+        name: 'AdminSalary',
+        component: () => import('@/views/salary/AdminSalaryView.vue'),
+        meta: { title: '工资审核' }
+      },
+      // 信誉与仲裁
+      {
+        path: 'reputation',
+        name: 'Reputation',
+        component: () => import('@/views/reputation/ReputationCenterView.vue'),
+        meta: { title: '信誉与评价' }
+      },
+      {
+        path: 'admin-reputation',
+        name: 'AdminReputation',
+        component: () => import('@/views/reputation/AdminReputationView.vue'),
+        meta: { title: '信誉仲裁审核' }
+      },
+      // 劳动纠纷
+      {
+        path: 'dispute',
+        name: 'Dispute',
+        component: () => import('@/views/dispute/DisputeCenterView.vue'),
+        meta: { title: '劳动纠纷' }
+      },
+      {
+        path: 'admin-dispute',
+        name: 'AdminDispute',
+        component: () => import('@/views/dispute/AdminDisputeView.vue'),
+        meta: { title: '纠纷处理' }
+      },
+      // 统计看板
+      {
+        path: 'admin-stats',
+        name: 'AdminStats',
+        component: () => import('@/views/stats/AdminStatsView.vue'),
+        meta: { title: '统计看板' }
+      },
+      {
+        path: 'employer-stats',
+        name: 'EmployerStats',
+        component: () => import('@/views/stats/EmployerStatsView.vue'),
+        meta: { title: '业务统计' }
+      }
+    ]
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes
+})
+
+router.beforeEach((to) => {
+  const userStore = useUserStore()
+  if (to.meta.public) {
+    return true
+  }
+  if (!userStore.isLoggedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  document.title = to.meta.title ? `${to.meta.title} - 高校勤工助学管理系统` : '高校勤工助学管理系统'
+  return true
+})
+
+export default router
