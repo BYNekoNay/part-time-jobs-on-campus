@@ -21,6 +21,7 @@ import com.campus.workstudy.modules.dispute.service.DisputeService;
 import com.campus.workstudy.modules.dispute.vo.DisputeVO;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
     private final DepositService depositService;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -123,6 +125,7 @@ public class DisputeServiceImpl implements DisputeService {
             update.setDepositFrozen(false);
         }
         disputeMapper.updateById(update);
+        notifyParties(dispute, "纠纷已受理", "你发起的纠纷已被受理，正在处理中。");
     }
 
     @Override
@@ -152,6 +155,8 @@ public class DisputeServiceImpl implements DisputeService {
                         BigDecimal.ZERO, "DISPUTE_" + dispute.getId(), "纠纷解决解冻");
             }
         }
+        notifyParties(dispute, "纠纷已解决",
+                "纠纷已处理完毕（" + request.getResolution() + "），请查看调解记录。");
     }
 
     @Override
@@ -228,6 +233,21 @@ public class DisputeServiceImpl implements DisputeService {
         return employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
                         .eq(Employment::getEmployerId, resolveSelfId(userId, userType)))
                 .stream().map(Employment::getId).collect(Collectors.toList());
+    }
+
+    private void notifyParties(WorkDispute dispute, String title, String content) {
+        Long initiator = dispute.getInitiatorId();
+        if (ROLE_STUDENT.equals(dispute.getInitiatorType())) {
+            messageService.notifyStudent(initiator, "DISPUTE", title, content, dispute.getId());
+            if (dispute.getEmploymentId() != null) {
+                messageService.notifyEmployer(resolveCounterpartId(dispute), "DISPUTE", title, content, dispute.getId());
+            }
+        } else {
+            messageService.notifyEmployer(initiator, "DISPUTE", title, content, dispute.getId());
+            if (dispute.getEmploymentId() != null) {
+                messageService.notifyStudent(resolveCounterpartId(dispute), "DISPUTE", title, content, dispute.getId());
+            }
+        }
     }
 
     private void freezeDeposit(WorkDispute dispute, boolean freeze) {

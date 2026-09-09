@@ -53,13 +53,33 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <el-row :gutter="16">
+      <el-col :md="12">
+        <el-card shadow="never" class="mb">
+          <template #header>岗位分类分布</template>
+          <EChart v-if="distChart.option" :option="distChart.option" height="300px" />
+          <el-empty v-else description="暂无岗位数据" :image-size="80" />
+        </el-card>
+      </el-col>
+      <el-col :md="12">
+        <el-card shadow="never" class="mb">
+          <template #header>近 8 周工资实发趋势</template>
+          <EChart v-if="trendChart.option" :option="trendChart.option" height="300px" />
+          <el-empty v-else description="暂无工资数据" :image-size="80" />
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup>
 import { h, ref, computed, onMounted } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
-import { getEmployerStats } from '@/api/stats'
+import { getEmployerStats, getJobDistribution, getSalaryTrend } from '@/api/stats'
+import EChart from '@/components/EChart.vue'
+
+const CHART_COLORS = ['#AE96DC', '#6FA383', '#D9A94E', '#E2706A', '#8B839B', '#C2B0E5']
 
 const Mini = (props) =>
   h('div', { class: 'mini' }, [
@@ -69,6 +89,67 @@ const Mini = (props) =>
 Mini.props = ['label', 'value']
 
 const s = ref({})
+const distChart = ref({})
+const trendChart = ref({})
+
+function buildDistChart(data) {
+  if (!data || data.length === 0) {
+    distChart.value = {}
+    return
+  }
+  distChart.value = {
+    option: {
+      color: CHART_COLORS,
+      tooltip: { trigger: 'item', formatter: '{b}：{c} 个（{d}%）' },
+      legend: { bottom: 0, icon: 'circle', textStyle: { color: '#8B839B' } },
+      series: [
+        {
+          type: 'pie',
+          radius: ['38%', '62%'],
+          center: ['50%', '44%'],
+          avoidLabelOverlap: true,
+          itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+          label: { color: '#5F5873', formatter: '{b}\n{c}' },
+          data: data.map((d) => ({ name: d.categoryName, value: d.count }))
+        }
+      ]
+    }
+  }
+}
+
+function buildTrendChart(data) {
+  if (!data || data.length === 0) {
+    trendChart.value = {}
+    return
+  }
+  trendChart.value = {
+    option: {
+      color: ['#6FA383'],
+      tooltip: { trigger: 'axis', valueFormatter: (v) => `¥${Number(v).toFixed(2)}` },
+      grid: { left: 56, right: 16, top: 30, bottom: 28 },
+      xAxis: {
+        type: 'category',
+        data: data.map((d) => d.weekLabel),
+        axisLine: { lineStyle: { color: '#E3DCEF' } },
+        axisLabel: { color: '#8B839B' }
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: '#8B839B', formatter: '¥{value}' },
+        splitLine: { lineStyle: { color: '#F0EBF6' } }
+      },
+      series: [
+        {
+          type: 'bar',
+          data: data.map((d) => Number(d.amount)),
+          barWidth: 26,
+          itemStyle: { borderRadius: [8, 8, 0, 0] },
+          label: { show: true, position: 'top', color: '#5F5873', formatter: (p) => Number(p.value).toFixed(0) }
+        }
+      ]
+    }
+  }
+}
 
 const cards = computed(() => [
   { key: 'jobTotal', label: '岗位总数', value: s.value.jobTotal },
@@ -89,6 +170,14 @@ async function load() {
     const res = await getEmployerStats()
     s.value = res.data || {}
   } catch (e) { /* 请求失败由拦截器提示 */ }
+  try {
+    const dist = await getJobDistribution()
+    buildDistChart(dist.data)
+  } catch (e) { /* 图表接口失败不阻塞 */ }
+  try {
+    const trend = await getSalaryTrend(8)
+    buildTrendChart(trend.data)
+  } catch (e) { /* 图表接口失败不阻塞 */ }
 }
 
 onMounted(load)

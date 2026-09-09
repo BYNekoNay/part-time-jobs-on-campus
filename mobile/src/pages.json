@@ -1,0 +1,138 @@
+{
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^uni-(.*)": "@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/auth/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/jobs/list",
+      "style": {
+        "navigationBarTitleText": "岗位"
+      }
+    },
+    {
+      "path": "pages/jobs/detail",
+      "style": {
+        "navigationBarTitleText": "岗位详情"
+      }
+    },
+    {
+      "path": "pages/applications/list",
+      "style": {
+        "navigationBarTitleText": "我的报名"
+      }
+    },
+    {
+      "path": "pages/employments/list",
+      "style": {
+        "navigationBarTitleText": "雇佣记录"
+      }
+    },
+    {
+      "path": "pages/message/index",
+      "style": {
+        "navigationBarTitleText": "消息中心"
+      }
+    },
+    {
+      "path": "pages/notice/list",
+      "style": {
+        "navigationBarTitleText": "通知公告"
+      }
+    },
+    {
+      "path": "pages/attendance/check",
+      "style": {
+        "navigationBarTitleText": "考勤打卡"
+      }
+    },
+    {
+      "path": "pages/leave/list",
+      "style": {
+        "navigationBarTitleText": "请假"
+      }
+    },
+    {
+      "path": "pages/workhours/query",
+      "style": {
+        "navigationBarTitleText": "我的工时"
+      }
+    },
+    {
+      "path": "pages/salary/list",
+      "style": {
+        "navigationBarTitleText": "工资"
+      }
+    },
+    {
+      "path": "pages/reputation/index",
+      "style": {
+        "navigationBarTitleText": "信誉与评价"
+      }
+    },
+    {
+      "path": "pages/dispute/list",
+      "style": {
+        "navigationBarTitleText": "劳动纠纷"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/employer/index",
+      "style": {
+        "navigationBarTitleText": "工作台"
+      }
+    },
+    {
+      "path": "pages/employer/applications",
+      "style": {
+        "navigationBarTitleText": "报名审核"
+      }
+    },
+    {
+      "path": "pages/employer/workhours",
+      "style": {
+        "navigationBarTitleText": "工时与请假"
+      }
+    },
+    {
+      "path": "pages/employer/salary",
+      "style": {
+        "navigationBarTitleText": "工资结算"
+      }
+    },
+    {
+      "path": "pages/employer/profile",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "勤工助学",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#FDFBF9"
+  }
+}

@@ -20,18 +20,31 @@ import com.campus.workstudy.modules.dispute.entity.WorkDispute;
 import com.campus.workstudy.modules.dispute.mapper.WorkDisputeMapper;
 import com.campus.workstudy.modules.application.entity.Application;
 import com.campus.workstudy.modules.application.mapper.ApplicationMapper;
+import com.campus.workstudy.modules.job.entity.JobCategory;
 import com.campus.workstudy.modules.job.entity.JobPosition;
+import com.campus.workstudy.modules.job.mapper.JobCategoryMapper;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
 import com.campus.workstudy.modules.salary.entity.WorkSalarySettlement;
 import com.campus.workstudy.modules.salary.mapper.WorkSalarySettlementMapper;
 import com.campus.workstudy.modules.stats.service.StatsService;
 import com.campus.workstudy.modules.stats.vo.EmployerStatsVO;
+import com.campus.workstudy.modules.stats.vo.JobDistributionVO;
 import com.campus.workstudy.modules.stats.vo.OverviewVO;
+import com.campus.workstudy.modules.stats.vo.SalaryTrendVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.baomidou.mybatisplus.core.toolkit.Wrappers.lambdaQuery;
 
@@ -40,6 +53,7 @@ import static com.baomidou.mybatisplus.core.toolkit.Wrappers.lambdaQuery;
 public class StatsServiceImpl implements StatsService {
 
     private final JobPositionMapper jobPositionMapper;
+    private final JobCategoryMapper jobCategoryMapper;
     private final ApplicationMapper applicationMapper;
     private final EmploymentMapper employmentMapper;
     private final WorkAttendanceMapper attendanceMapper;
@@ -135,6 +149,64 @@ public class StatsServiceImpl implements StatsService {
         vo.setDisputeResolved(disputeMapper.selectCount(Wrappers.<WorkDispute>lambdaQuery()
                 .eq(WorkDispute::getInitiatorId, employerId).eq(WorkDispute::getStatus, "RESOLVED")));
         return vo;
+    }
+
+    @Override
+    public List<JobDistributionVO> jobDistribution() {
+        List<JobPosition> jobs = jobPositionMapper.selectList(
+                Wrappers.<JobPosition>lambdaQuery().eq(JobPosition::getStatus, "PUBLISHED"));
+        if (jobs.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> counts = jobs.stream()
+                .collect(Collectors.groupingBy(JobPosition::getCategoryId, Collectors.counting()));
+        Set<Long> catIds = counts.keySet();
+        Map<Long, String> catNames = catIds.isEmpty() ? Map.of()
+                : jobCategoryMapper.selectBatchIds(catIds).stream()
+                        .collect(Collectors.toMap(JobCategory::getId, JobCategory::getCategoryName, (a, b) -> a));
+        return counts.entrySet().stream()
+                .map(e -> {
+                    JobDistributionVO vo = new JobDistributionVO();
+                    vo.setCategoryName(catNames.getOrDefault(e.getKey(), "未分类"));
+                    vo.setCount(e.getValue());
+                    return vo;
+                })
+                .sorted(Comparator.comparing(JobDistributionVO::getCount).reversed())
+                .toList();
+    }
+
+    @Override
+    public List<SalaryTrendVO> salaryTrend(int weeks) {
+        if (weeks <= 0 || weeks > 52) {
+            weeks = 8;
+        }
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        List<WorkSalarySettlement> paid = salaryMapper.selectList(
+                Wrappers.<WorkSalarySettlement>lambdaQuery()
+                        .eq(WorkSalarySettlement::getStatus, "PAID")
+                        .ge(WorkSalarySettlement::getUpdateTime,
+                                weekStart.minusWeeks(weeks - 1L).atStartOfDay()));
+        Map<String, BigDecimal> byWeek = new LinkedHashMap<>();
+        for (int i = weeks - 1; i >= 0; i--) {
+            LocalDate ws = weekStart.minusWeeks(i);
+            String label = ws.format(DateTimeFormatter.ofPattern("MM-dd"));
+            byWeek.put(label, BigDecimal.ZERO);
+        }
+        for (WorkSalarySettlement st : paid) {
+            LocalDate paidDate = st.getUpdateTime() == null ? today : st.getUpdateTime().toLocalDate();
+            String label = paidDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    .format(DateTimeFormatter.ofPattern("MM-dd"));
+            if (byWeek.containsKey(label)) {
+                byWeek.computeIfPresent(label, (k, v) -> v.add(st.getNetAmount() == null ? BigDecimal.ZERO : st.getNetAmount()));
+            }
+        }
+        return byWeek.entrySet().stream().map(e -> {
+            SalaryTrendVO vo = new SalaryTrendVO();
+            vo.setWeekLabel(e.getKey());
+            vo.setAmount(e.getValue());
+            return vo;
+        }).toList();
     }
 
     // ========== overview helpers ==========

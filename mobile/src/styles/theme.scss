@@ -1,0 +1,42 @@
+/* ============================================
+   香芋·奶甜 主题样式（移动端）
+   对齐 web/src/styles/theme.css 设计 token
+   ============================================ */
+
+:root {
+  --primary: #AE96DC;
+  --primary-deep: #7B63B8;
+  --primary-soft: #F0EBFA;
+  --cream: #E7C783;
+  --cream-deep: #C9A35C;
+  --vine: #6FA383;
+  --ink: #4A3F5C;
+  --ink-2: #5D5076;
+  --bg-page: #FDFBF9;
+  --success: #6FA383;
+  --warning: #D9A94E;
+  --danger: #E2706A;
+  --info: #8B839B;
+}
+
+/* 渐变主按钮 */
+.btn-grad {
+  background: linear-gradient(135deg, #C3ADE8 0%, #AE96DC 100%);
+  color: #fff;
+  border-radius: 24rpx;
+  border: none;
+  box-shadow: 0 6rpx 24rpx rgba(174, 150, 220, 0.35);
+}
+
+.btn-grad:active {
+  opacity: 0.9;
+}
+
+/* 气泡图标 */
+.bubble {
+  border-radius: 40% 60% 55% 45% / 50% 45% 55% 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-4deg);
+}

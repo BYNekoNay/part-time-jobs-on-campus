@@ -14,6 +14,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import com.campus.workstudy.modules.salary.dto.SalaryAppealAuditRequest;
 import com.campus.workstudy.modules.salary.dto.SalaryAppealRequest;
 import com.campus.workstudy.modules.salary.dto.SalaryAuditRequest;
@@ -66,6 +67,7 @@ public class SalaryServiceImpl implements SalaryService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -156,6 +158,9 @@ public class SalaryServiceImpl implements SalaryService {
         st.setVoucherId(request.getVoucherId());
         st.setStatus(STATUS_PAID);
         settlementMapper.updateById(st);
+        String jobName = jobNameOf(st);
+        messageService.notifyStudent(st.getStudentId(), "SALARY",
+                "工资已发放", "《" + jobName + "》工资 ¥" + st.getNetAmount() + " 已发放，请确认收款。", st.getId());
     }
 
     @Override
@@ -308,6 +313,15 @@ public class SalaryServiceImpl implements SalaryService {
             throw new BizException(ResultCode.NOT_FOUND, "结算单不存在");
         }
         return st;
+    }
+
+    private String jobNameOf(WorkSalarySettlement st) {
+        Employment emp = employmentMapper.selectById(st.getEmploymentId());
+        if (emp == null) {
+            return "岗位";
+        }
+        JobPosition job = jobPositionMapper.selectById(emp.getJobId());
+        return job == null ? "岗位" : job.getJobName();
     }
 
     private List<SalarySettlementVO> toVOList(List<WorkSalarySettlement> settlements) {

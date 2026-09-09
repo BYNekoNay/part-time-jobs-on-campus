@@ -6,6 +6,8 @@ backend/run.log
 # Node / 前端
 web/node_modules/
 web/dist/
+mobile/node_modules/
+mobile/dist/
 npm-debug.log*
 
 # IDE

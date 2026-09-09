@@ -25,6 +25,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -288,7 +290,25 @@ public class ApplicationServiceImpl implements ApplicationService {
                 appUpdate.setStatus(STATUS_UNIT_REJECTED);
             }
             applicationMapper.updateById(appUpdate);
+
+            String jobName = jobNameOf(application.getJobId());
+            if (Boolean.TRUE.equals(request.getApproved())) {
+                messageService.notifyStudent(application.getStudentId(), "APPLICATION_APPEAL",
+                        "申诉通过", "你的申诉已通过，《" + jobName + "》报名恢复待审核状态。", appeal.getId());
+            } else {
+                String remark = StringUtils.hasText(request.getAdminRemark()) ? request.getAdminRemark() : "管理员已复核";
+                messageService.notifyStudent(application.getStudentId(), "APPLICATION_APPEAL",
+                        "申诉未通过", "你的申诉未通过：" + remark, appeal.getId());
+            }
         }
+    }
+
+    private String jobNameOf(Long jobId) {
+        if (jobId == null) {
+            return "岗位";
+        }
+        JobPosition job = jobPositionMapper.selectById(jobId);
+        return job == null ? "岗位" : job.getJobName();
     }
 
     @Override
@@ -337,6 +357,13 @@ public class ApplicationServiceImpl implements ApplicationService {
             update.setAuditTime(LocalDateTime.now());
         }
         applicationMapper.updateById(update);
+        if (Boolean.TRUE.equals(approved)) {
+            messageService.notifyStudent(application.getStudentId(), "APPLICATION_REVIEW",
+                    "报名审核通过", "你的报名《" + job.getJobName() + "》已通过审核，请在 24 小时内确认录用。", applicationId);
+        } else {
+            messageService.notifyStudent(application.getStudentId(), "APPLICATION_REVIEW",
+                    "报名未通过", "你的报名《" + job.getJobName() + "》未通过审核：" + rejectReason, applicationId);
+        }
     }
 
     private void expireOne(Application application) {
