@@ -165,6 +165,12 @@ const routes = [
         meta: { title: '劳动纠纷' }
       },
       {
+        path: 'password',
+        name: 'ChangePassword',
+        component: () => import('@/views/auth/ChangePasswordView.vue'),
+        meta: { title: '修改密码' }
+      },
+      {
         path: 'admin-dispute',
         name: 'AdminDispute',
         component: () => import('@/views/dispute/AdminDisputeView.vue'),

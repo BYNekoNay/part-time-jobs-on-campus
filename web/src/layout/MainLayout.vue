@@ -164,7 +164,7 @@ const handleCommand = async (command) => {
     userStore.clearAuth()
     router.push('/login')
   } else if (command === 'password') {
-    ElMessage.info('修改密码功能开发中')
+    router.push('/password')
   }
 }
 </script>

@@ -366,6 +366,17 @@ public class ReputationServiceImpl implements ReputationService {
         return last == null ? new BigDecimal("100.00") : last.getScore();
     }
 
+    private BigDecimal reputationDeltaOf(WorkReputationEvaluation evaluation) {
+        Integer avg;
+        if (ROLE_STUDENT.equals(evaluation.getEvaluatorType())) {
+            avg = avgOf(evaluation.getDimWorkArrange(), evaluation.getDimSalaryTimely(),
+                    evaluation.getDimEnvironment(), evaluation.getDimCommunication());
+        } else {
+            avg = avgOf(evaluation.getDimAttitude(), evaluation.getDimAttendance(), evaluation.getDimQuality());
+        }
+        return reputationDelta(avg);
+    }
+
     private BigDecimal reputationDelta(Integer avg) {
         if (avg == null) {
             return SCORE_ZERO;
