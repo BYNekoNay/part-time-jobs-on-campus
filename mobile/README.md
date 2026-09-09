@@ -35,7 +35,7 @@ npm run dev:h5
 npm run build:h5        # 产物输出至 mobile/dist/build/h5
 ```
 
-生产环境接口地址通过 `.env.production` 的 `VITE_API_BASE` 配置（默认 `https://101.35.239.218/api/v1`）。
+生产环境接口地址通过 `.env.production` 的 `VITE_API_BASE` 配置（默认 `/api/v1`，经 nginx 同源代理到后端）。
 
 ## 目录结构
 
