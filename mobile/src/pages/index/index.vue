@@ -50,11 +50,13 @@ const quickEntries = [
   { key: 'jobs', text: '岗位广场', icon: 'list', bg: 'linear-gradient(135deg, #C3ADE8, #AE96DC)', path: '/pages/jobs/list' },
   { key: 'apply', text: '我的报名', icon: 'paperplane', bg: 'linear-gradient(135deg, #F0C987, #E7C783)', path: '/pages/applications/list' },
   { key: 'check', text: '考勤打卡', icon: 'calendar', bg: 'linear-gradient(135deg, #9CC7AE, #6FA383)', path: '/pages/attendance/check' },
+  { key: 'leave', text: '请假申请', icon: 'paperclip', bg: 'linear-gradient(135deg, #9CC7AE, #6FA383)', path: '/pages/leave/list' },
+  { key: 'wh', text: '我的工时', icon: 'clock', bg: 'linear-gradient(135deg, #B9A5E6, #9E86D6)', path: '/pages/workhours/query' },
   { key: 'salary', text: '我的工资', icon: 'wallet', bg: 'linear-gradient(135deg, #EF9E9A, #E2706A)', path: '/pages/salary/list' },
-  { key: 'emp', text: '雇佣记录', icon: 'flag', bg: 'linear-gradient(135deg, #B9A5E6, #9E86D6)', path: '/pages/employments/list' },
-  { key: 'msg', text: '消息中心', icon: 'chat', bg: 'linear-gradient(135deg, #8FC0E8, #6FA5D6)', path: '/pages/message/index' },
   { key: 'rep', text: '信誉评价', icon: 'medal', bg: 'linear-gradient(135deg, #E7C783, #D9A94E)', path: '/pages/reputation/index' },
-  { key: 'dispute', text: '劳动纠纷', icon: 'help', bg: 'linear-gradient(135deg, #E89A95, #E2706A)', path: '/pages/dispute/list' }
+  { key: 'dispute', text: '劳动纠纷', icon: 'help', bg: 'linear-gradient(135deg, #E89A95, #E2706A)', path: '/pages/dispute/list' },
+  { key: 'msg', text: '消息中心', icon: 'chat', bg: 'linear-gradient(135deg, #8FC0E8, #6FA5D6)', path: '/pages/message/index' },
+  { key: 'emp', text: '雇佣记录', icon: 'flag', bg: 'linear-gradient(135deg, #B9A5E6, #9E86D6)', path: '/pages/employments/list' }
 ]
 
 const jobs = ref([])
@@ -141,7 +143,7 @@ onShow(() => {
   border-radius: $radius-card;
   padding: 30rpx 12rpx 20rpx;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   row-gap: 26rpx;
   box-shadow: 0 8rpx 30rpx rgba(90, 70, 140, 0.08);
 }
