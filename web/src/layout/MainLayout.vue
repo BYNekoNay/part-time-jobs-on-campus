@@ -48,6 +48,14 @@
             <el-icon><Warning /></el-icon>
             <span>劳动纠纷</span>
           </el-menu-item>
+          <el-menu-item index="/notices">
+            <el-icon><Bell /></el-icon>
+            <span>通知公告</span>
+          </el-menu-item>
+          <el-menu-item index="/messages">
+            <el-icon><Message /></el-icon>
+            <span>消息中心</span>
+          </el-menu-item>
         </template>
         <template v-else-if="userType === 'EMPLOYER'">
           <el-menu-item index="/employer-jobs">
@@ -86,6 +94,14 @@
             <el-icon><DataAnalysis /></el-icon>
             <span>业务统计</span>
           </el-menu-item>
+          <el-menu-item index="/notices">
+            <el-icon><Bell /></el-icon>
+            <span>通知公告</span>
+          </el-menu-item>
+          <el-menu-item index="/messages">
+            <el-icon><Message /></el-icon>
+            <span>消息中心</span>
+          </el-menu-item>
         </template>
         <template v-else-if="userType === 'ADMIN'">
           <el-menu-item index="/admin-jobs">
@@ -112,9 +128,13 @@
             <el-icon><TrendCharts /></el-icon>
             <span>统计看板</span>
           </el-menu-item>
+          <el-menu-item index="/admin-notices">
+            <el-icon><Bell /></el-icon>
+            <span>公告管理</span>
+          </el-menu-item>
         </template>
       </el-menu>
-      <div class="aside-foot">香芋 · 奶甜 v1.1</div>
+      <div class="aside-foot">香芋 · 奶甜 v1.2</div>
     </el-aside>
 
     <el-container>

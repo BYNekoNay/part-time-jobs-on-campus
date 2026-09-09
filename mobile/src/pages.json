@@ -51,6 +51,12 @@
       }
     },
     {
+      "path": "pages/notice/list",
+      "style": {
+        "navigationBarTitleText": "通知公告"
+      }
+    },
+    {
       "path": "pages/attendance/check",
       "style": {
         "navigationBarTitleText": "考勤打卡"

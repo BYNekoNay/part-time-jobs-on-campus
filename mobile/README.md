@@ -1,61 +1,55 @@
 # 高校勤工助学管理系统 · 移动端（uni-app H5）
 
-v1.2 迭代产物：基于 uni-app（Vue3 + Vite）的移动端，覆盖**学生端完整功能 + 单位端核心功能**，UI 延续「香芋·奶甜」设计语言，以 **H5 形式**开发与测试（浏览器模拟手机视口）。
+基于 uni-app（Vue 3 + Vite）的学生端/单位端移动界面，UI 延续「香芋·奶甜」设计语言（主色 #AE96DC）。
 
-## 快速启动
+## 启动与测试
 
 ```bash
+# 安装依赖（首次）
 npm install
-npm run dev:h5        # 开发服务，端口 5176，/api 代理到 http://127.0.0.1:8080
-npm run build:h5      # 产物输出到 dist/build/h5
+
+# H5 开发模式（浏览器模拟手机视口）
+npm run dev:h5
 ```
 
-浏览器访问 `http://localhost:5176/m/`（建议 DevTools 切换为手机视口，如 375×812）。
+- 开发地址：<http://localhost:5176/m/>
+- 接口代理：`/api` → `http://127.0.0.1:8080`（需先启动后端）
 
-## 演示账号
+## 演示账号（密码均为 123456）
 
-| 角色 | 账号 | 密码 |
+| 角色 | 账号 | 说明 |
 |---|---|---|
-| 学生 | stu01 / stu02 / stu03 | 123456 |
-| 单位 | lib01 / lab01 / corp01 / office01 | 123456 |
-| 管理 | admin | 123456 |
+| 学生 | stu01 / stu02 / stu03 | 张明 / 李华 / 王芳 |
+| 单位 | lib01 / lab01 / corp01 / office01 | 校图书馆 / 物理实验室 / 华晨科技 / 创院办公室 |
 
-> 管理端不做移动端，请使用电脑访问 Web 端。
+> 管理端为 PC 场景，请使用 web 端（`web/`）。
+
+## 页面范围
+
+- **学生端（完整）**：首页（岗位推荐 + 公告 + 快捷入口）/ 岗位列表 / 岗位详情 / 我的报名 / 雇佣记录 / 考勤打卡 / 请假 / 我的工时 / 我的工资 / 信誉与评价 / 劳动纠纷 / 消息中心 / 我的
+- **单位端（核心）**：工作台 / 报名审核 / 工时确认 / 工资结算 / 我的
+
+## 构建
+
+```bash
+npm run build:h5        # 产物输出至 mobile/dist/build/h5
+```
+
+生产环境接口地址通过 `.env.production` 的 `VITE_API_BASE` 配置（默认 `https://101.35.239.218/api/v1`）。
 
 ## 目录结构
 
 ```
-mobile/src/
-├── pages.json          # 路由 + 自定义 tabBar 配置
-├── uni.scss            # 香芋·奶甜 scss token（全局注入）
-├── styles/theme.scss   # 主题 token 与公共样式类
-├── utils/
-│   ├── request.js      # uni.request 封装 + JWT 注入 + 401 静默刷新 + 并发队列
-│   ├── auth.js         # token / 用户信息存取
-│   └── dict.js         # 状态字典与格式化工具
-├── api/                # 各业务模块接口
-├── components/         # TabBar / JobCard / EmptyState / SectionHeader
-└── pages/
-    ├── auth/login.vue          # 登录 / 注册
-    ├── index/index.vue         # 学生首页
-    ├── jobs/list.vue           # 岗位列表（搜索/分类/结算筛选）
-    ├── jobs/detail.vue         # 岗位详情（收藏/报名）
-    ├── applications/list.vue   # 我的报名（撤销/确认录用）
-    ├── employments/list.vue    # 雇佣记录
-    ├── message/index.vue       # 消息中心（M3 接后端）
-    ├── attendance/check.vue    # 考勤打卡（M2）
-    ├── salary/list.vue         # 我的工资（M2）
-    └── profile/index.vue       # 我的（M2）
+src/
+├── pages.json          # 页面路由（H5 底部为自定义 tabBar 组件）
+├── uni.scss            # 注入全局 scss 变量（香芋·奶甜 token）
+├── styles/theme.scss   # 主题变量定义
+├── utils/request.js    # uni.request 封装 + token 注入 + 401 静默刷新
+├── utils/auth.js       # token 存取（uni.setStorageSync）
+├── utils/dict.js       # 状态字典与时间/金额格式化
+├── components/         # TabBar / JobCard / EmptyState / SectionHeader 等
+├── api/                # 各模块接口封装（auth/job/application/attendance/...）
+└── pages/              # auth/ index/ jobs/ applications/ employments/
+                        # attendance/ leave/ workhours/ salary/ reputation/
+                        # dispute/ message/ notice/ profile/ employer/
 ```
-
-## 认证机制
-
-- 登录：`POST /api/v1/auth/login`，双 token（access 30min / refresh 7d）存本地
-- 静默刷新：请求遇 401 → 用 refresh token 换新 → 自动重放原请求；刷新期间并发请求挂队列；刷新失败才清登录态回登录页
-- 角色路由：登录后按 `userType` 跳转学生/单位首页，管理端提示使用电脑访问
-
-## 接口说明
-
-移动端复用现有后端 API（`/api/v1` 前缀），开发环境通过 vite proxy 转发到 `http://127.0.0.1:8080`。
-
-- 消息中心接口（`/messages`）属于 v1.2 M3 迭代，M1 阶段页面优雅降级为空态

@@ -18,6 +18,22 @@
       </view>
     </view>
 
+    <SectionHeader title="通知公告" moreText="查看全部" @more="go('/pages/notice/list')" />
+
+    <view v-if="loadingNotices" class="loading">
+      <text class="loading-text">加载中...</text>
+    </view>
+    <view v-else-if="notices.length === 0" class="notice-empty">
+      <text class="notice-empty-text">暂无公告</text>
+    </view>
+    <view v-else class="notice-list">
+      <view v-for="n in notices" :key="n.id" class="notice-item" @click="go('/pages/notice/list')">
+        <view class="notice-dot bubble"></view>
+        <text class="notice-title">{{ n.title }}</text>
+        <text class="notice-time">{{ fmtTime(n.publishTime || n.createTime) }}</text>
+      </view>
+    </view>
+
     <SectionHeader title="最新岗位" moreText="查看全部" @more="go('/pages/jobs/list')" />
 
     <view v-if="loadingJobs" class="loading">
@@ -43,6 +59,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import JobCard from '@/components/JobCard.vue'
 import { getUserInfo } from '@/utils/auth'
 import { searchJobs } from '@/api/job'
+import { getNotices } from '@/api/notice'
+import { fmtTime } from '@/utils/dict'
 
 const nickname = computed(() => (getUserInfo() || {}).nickname || '同学')
 
@@ -61,9 +79,23 @@ const quickEntries = [
 
 const jobs = ref([])
 const loadingJobs = ref(false)
+const notices = ref([])
+const loadingNotices = ref(false)
 
 function go(path) {
   uni.navigateTo({ url: path })
+}
+
+async function loadNotices() {
+  loadingNotices.value = true
+  try {
+    const res = await getNotices({ page: 1, size: 3 })
+    notices.value = (res.data && res.data.records) || []
+  } catch (e) {
+    notices.value = []
+  } finally {
+    loadingNotices.value = false
+  }
 }
 
 async function loadJobs() {
@@ -80,6 +112,7 @@ async function loadJobs() {
 
 onShow(() => {
   loadJobs()
+  loadNotices()
 })
 </script>
 
@@ -172,6 +205,43 @@ onShow(() => {
   flex-direction: column;
   gap: 20rpx;
 }
+
+.notice-empty {
+  background: #fff;
+  border-radius: $radius-card;
+  padding: 24rpx;
+  text-align: center;
+}
+.notice-empty-text { font-size: 24rpx; color: $info; }
+.notice-list {
+  background: #fff;
+  border-radius: $radius-card;
+  padding: 6rpx 28rpx;
+  box-shadow: 0 8rpx 30rpx rgba(90, 70, 140, 0.08);
+}
+.notice-item {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid rgba(174, 150, 220, 0.1);
+}
+.notice-item:last-child { border-bottom: none; }
+.notice-dot {
+  width: 16rpx;
+  height: 16rpx;
+  background: linear-gradient(135deg, #C3ADE8, #AE96DC);
+  flex-shrink: 0;
+}
+.notice-title {
+  flex: 1;
+  font-size: 26rpx;
+  color: $ink;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.notice-time { font-size: 21rpx; color: $info; flex-shrink: 0; }
 
 .loading {
   padding: 80rpx 0;

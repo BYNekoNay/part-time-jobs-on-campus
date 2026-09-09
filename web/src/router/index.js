@@ -24,7 +24,10 @@ const ROLE_PATHS = {
   '/workhour-query': ['STUDENT'],
   '/my-salary': ['STUDENT'],
   '/reputation': ['STUDENT', 'EMPLOYER'],
-  '/dispute': ['STUDENT', 'EMPLOYER']
+  '/dispute': ['STUDENT', 'EMPLOYER'],
+  '/notices': ['STUDENT', 'EMPLOYER'],
+  '/messages': ['STUDENT', 'EMPLOYER'],
+  '/admin-notices': ['ADMIN']
 }
 
 function allowedRoles(path) {
@@ -188,6 +191,25 @@ const routes = [
         name: 'EmployerStats',
         component: () => import('@/views/stats/EmployerStatsView.vue'),
         meta: { title: '业务统计' }
+      },
+      // 通知与消息
+      {
+        path: 'notices',
+        name: 'Notices',
+        component: () => import('@/views/notice/NoticeListView.vue'),
+        meta: { title: '通知公告' }
+      },
+      {
+        path: 'messages',
+        name: 'Messages',
+        component: () => import('@/views/notice/MessageCenterView.vue'),
+        meta: { title: '消息中心' }
+      },
+      {
+        path: 'admin-notices',
+        name: 'AdminNotices',
+        component: () => import('@/views/notice/AdminNoticeView.vue'),
+        meta: { title: '公告管理' }
       }
     ]
   },
