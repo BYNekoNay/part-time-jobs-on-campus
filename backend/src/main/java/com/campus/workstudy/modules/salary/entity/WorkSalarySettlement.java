@@ -43,7 +43,7 @@ public class WorkSalarySettlement {
 
     private String status;
 
-    private Long voucherId;
+    private String voucherId;
 
     private String confirmStatus;
 

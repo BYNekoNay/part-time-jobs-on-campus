@@ -25,7 +25,7 @@ public class SalarySettlementVO {
     private BigDecimal netAmount;
     private String deductionDetail;
     private String status;
-    private Long voucherId;
+    private String voucherId;
     private String confirmStatus;
     private LocalDateTime auditTime;
     private LocalDateTime createTime;

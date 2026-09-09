@@ -5,5 +5,5 @@ import lombok.Data;
 @Data
 public class SalaryPayRequest {
 
-    private Long voucherId;
+    private String voucherId;
 }

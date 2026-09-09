@@ -127,7 +127,7 @@ const loadingAppeal = ref(false)
 const submitting = ref(false)
 const payVisible = ref(false)
 const payTarget = ref(null)
-const payForm = reactive({ voucherId: null })
+const payForm = reactive({ voucherId: '' })
 const auditAppealVisible = ref(false)
 const appealTarget = ref(null)
 const auditAppealForm = reactive({ adminRemark: '' })
@@ -169,7 +169,7 @@ async function audit(row, approved) {
 
 function openPay(row) {
   payTarget.value = row
-  payForm.voucherId = null
+  payForm.voucherId = ''
   payVisible.value = true
 }
 
