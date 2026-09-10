@@ -196,6 +196,7 @@ async function doLogout(callApi = true) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/profile/index')) return
   getProfile()
     .then((res) => {
       profile.value = res.data || {}

@@ -30,7 +30,7 @@
           <view class="sal-amount-sub">
             <text class="sal-sub-item">工时 {{ fmt(row.workHours) }}h × ¥{{ fmt(row.unitPrice) }}</text>
             <text class="sal-sub-item">应发 ¥{{ fmt(row.grossAmount) }} · 扣除 ¥{{ fmt(row.deductionAmount) }}</text>
-            <text v-if="row.deductionDetail && row.deductionDetail !== '无'" class="sal-sub-item ded">扣除明细：{{ row.deductionDetail }}</text>
+            <text class="sal-sub-item" :class="{ ded: hasDeduction(row) }">扣除明细：{{ deductionText(row) }}</text>
           </view>
         </view>
         <view class="sal-actions">
@@ -112,7 +112,7 @@ import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getSalaries, confirmSalary, appealSalary, getSalaryAppeals } from '@/api/salary'
-import { salaryStatus, salaryConfirm, salaryAppealType, appealStatus, fmtTime } from '@/utils/dict'
+import { salaryStatus, salaryConfirm, salaryAppealType, appealStatus, fmtTime, hasDeduction, deductionText } from '@/utils/dict'
 
 const APPEAL_TYPES = [
   { value: 'TIMELINESS', label: '及时性' },
@@ -206,6 +206,7 @@ async function submitAppeal() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/salary/list')) return
   load(true)
   loadAppeals()
 })

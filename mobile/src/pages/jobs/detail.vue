@@ -132,10 +132,11 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getJob, favJob, unfavJob } from '@/api/job'
 import { createApplication } from '@/api/application'
 import { fmtMoney, settleLabel, intensityLabel } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const job = ref(null)
 const applyVisible = ref(false)
@@ -172,6 +173,10 @@ const applyBtnText = computed(() => {
 onLoad((options) => {
   const id = options && options.id
   if (id) loadDetail(id)
+})
+
+onShow(() => {
+  if (!guardPage('/pages/jobs/detail')) return
 })
 
 async function loadDetail(id) {

@@ -29,7 +29,7 @@
           <view class="sal-amount-sub">
             <text class="sal-sub-item">工时 {{ fmt(row.workHours) }}h × ¥{{ fmt(row.unitPrice) }}</text>
             <text class="sal-sub-item">应发 ¥{{ fmt(row.grossAmount) }} · 扣除 ¥{{ fmt(row.deductionAmount) }}</text>
-            <text v-if="row.deductionDetail && row.deductionDetail !== '无'" class="sal-sub-item ded">扣除明细：{{ row.deductionDetail }}</text>
+            <text class="sal-sub-item" :class="{ ded: hasDeduction(row) }">扣除明细：{{ deductionText(row) }}</text>
           </view>
         </view>
         <view v-if="row.status === 'PENDING_SUBMIT'" class="sal-actions">
@@ -104,7 +104,8 @@ import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getSalaries, createSalary, submitSalary } from '@/api/salary'
 import { getEmployments } from '@/api/employment'
-import { salaryStatus } from '@/utils/dict'
+import { salaryStatus, hasDeduction, deductionText } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const list = ref([])
 const loading = ref(false)
@@ -224,6 +225,7 @@ function doSubmit(row) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/employer/salary')) return
   load(true)
 })
 </script>

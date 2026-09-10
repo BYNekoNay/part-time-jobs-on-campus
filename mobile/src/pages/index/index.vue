@@ -111,6 +111,7 @@ async function loadJobs() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/index/index')) return
   loadJobs()
   loadNotices()
 })

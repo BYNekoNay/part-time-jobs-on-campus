@@ -246,6 +246,7 @@ async function submitApply() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/leave/list')) return
   page.value = 1
   load()
 })

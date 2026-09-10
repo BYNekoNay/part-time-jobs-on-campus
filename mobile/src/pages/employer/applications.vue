@@ -152,6 +152,7 @@ async function submitReview(row, approved, rejectReason) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/employer/applications')) return
   load(true)
 })
 </script>

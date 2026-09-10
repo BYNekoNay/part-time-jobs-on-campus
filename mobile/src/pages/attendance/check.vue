@@ -164,6 +164,7 @@ function goWorkhour() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/attendance/check')) return
   loadToday()
   if (tab.value === 'history') loadHist(true)
 })

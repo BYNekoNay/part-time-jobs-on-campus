@@ -110,6 +110,7 @@ function go(url) {
 const fmt = (v) => (v == null ? '0.00' : Number(v).toFixed(2))
 
 onShow(() => {
+  if (!guardPage('/pages/employer/index')) return
   unitName.value = getUserInfo()?.nickname || ''
   getEmployerStats()
     .then((res) => { stats.value = res.data || {} })

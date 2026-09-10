@@ -4,31 +4,79 @@ const KEYS = {
   user: 'ws_user_info'
 }
 
+// uni-app H5 的 storage 底层即 localStorage（JSON 序列化）。
+// 页面守卫等场景下 uni.getStorageSync 偶发不可用，这里做双通道兜底，
+// 保证任何上下文都能读到一致的登录态。
+function storageGet(key) {
+  try {
+    if (typeof uni !== 'undefined' && typeof uni.getStorageSync === 'function') {
+      const v = uni.getStorageSync(key)
+      if (v !== '' && v != null) return v
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw === null || raw === '') return ''
+    try {
+      const parsed = JSON.parse(raw)
+      // 兼容 uni-h5 包装格式 {"type":...,"data":...} 与裸 JSON 值
+      if (parsed && typeof parsed === 'object' && parsed.type && 'data' in parsed) {
+        return parsed.data
+      }
+      return parsed
+    } catch (e) { return raw }
+  } catch (e) { return '' }
+}
+
+function storageSet(key, value) {
+  try {
+    if (typeof uni !== 'undefined' && typeof uni.setStorageSync === 'function') {
+      uni.setStorageSync(key, value)
+      return
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch (e) { /* ignore */ }
+}
+
+function storageRemove(key) {
+  try {
+    if (typeof uni !== 'undefined' && typeof uni.removeStorageSync === 'function') {
+      uni.removeStorageSync(key)
+      return
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    localStorage.removeItem(key)
+  } catch (e) { /* ignore */ }
+}
+
 export function getAccessToken() {
-  return uni.getStorageSync(KEYS.access) || ''
+  return storageGet(KEYS.access) || ''
 }
 
 export function getRefreshToken() {
-  return uni.getStorageSync(KEYS.refresh) || ''
+  return storageGet(KEYS.refresh) || ''
 }
 
 export function setTokens(accessToken, refreshToken) {
-  if (accessToken) uni.setStorageSync(KEYS.access, accessToken)
-  if (refreshToken) uni.setStorageSync(KEYS.refresh, refreshToken)
+  if (accessToken) storageSet(KEYS.access, accessToken)
+  if (refreshToken) storageSet(KEYS.refresh, refreshToken)
 }
 
 export function getUserInfo() {
-  return uni.getStorageSync(KEYS.user) || null
+  return storageGet(KEYS.user) || null
 }
 
 export function setUserInfo(info) {
-  uni.setStorageSync(KEYS.user, info)
+  storageSet(KEYS.user, info)
 }
 
 export function clearAuth() {
-  uni.removeStorageSync(KEYS.access)
-  uni.removeStorageSync(KEYS.refresh)
-  uni.removeStorageSync(KEYS.user)
+  storageRemove(KEYS.access)
+  storageRemove(KEYS.refresh)
+  storageRemove(KEYS.user)
 }
 
 export function isLogin() {

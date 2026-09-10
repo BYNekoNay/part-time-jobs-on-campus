@@ -171,6 +171,7 @@ async function doLogout(callApi = true) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/employer/profile')) return
   getProfile()
     .then((res) => {
       profile.value = res.data || {}
