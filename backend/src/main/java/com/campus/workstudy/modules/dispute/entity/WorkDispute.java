@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -38,6 +39,8 @@ public class WorkDispute {
     private Long certId;
 
     private Boolean depositFrozen;
+
+    private BigDecimal frozenAmount;
 
     private String resolution;
 

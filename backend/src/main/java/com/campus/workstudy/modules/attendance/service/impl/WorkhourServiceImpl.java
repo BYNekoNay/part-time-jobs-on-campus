@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -21,6 +22,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +59,7 @@ public class WorkhourServiceImpl implements WorkhourService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     public Page<WorkhourVO> query(Long userId, String userType, String period, LocalDate date,
@@ -87,13 +90,18 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (employment == null || !employment.getEmployerId().equals(employerId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权确认他人单位的工时", 403);
         }
-        if (CONFIRMED.equals(wh.getConfirmStatus())) {
-            throw new BizException(ResultCode.DATA_CONFLICT, "已确认，无需重复操作");
+        // 状态机：仅 PENDING → CONFIRMED，使用条件更新防止并发重复确认/覆盖申诉状态
+        int rows = workhourMapper.update(null, new LambdaUpdateWrapper<WorkWorkhour>()
+                .eq(WorkWorkhour::getId, wh.getId())
+                .eq(WorkWorkhour::getConfirmStatus, PENDING)
+                .set(WorkWorkhour::getConfirmStatus, CONFIRMED)
+                .set(WorkWorkhour::getConfirmedBy, userId)
+                .set(WorkWorkhour::getConfirmTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "当前状态不允许确认工时");
         }
-        wh.setConfirmStatus(CONFIRMED);
-        wh.setConfirmedBy(userId);
-        wh.setConfirmTime(LocalDateTime.now());
-        workhourMapper.updateById(wh);
+        messageService.notifyStudent(wh.getStudentId(), "WORKHOUR", "工时已确认",
+                "你在 " + wh.getPeriodStart() + " 的日工时 " + wh.getWorkHours() + "h 已被单位确认。", wh.getId());
     }
 
     @Override
@@ -114,6 +122,10 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (DISPUTING.equals(wh.getConfirmStatus())) {
             throw new BizException(ResultCode.DATA_CONFLICT, "该工时已处于申诉中");
         }
+        // 状态机：仅已确认的工时可发起申诉
+        if (!CONFIRMED.equals(wh.getConfirmStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅单位已确认的工时可以申诉");
+        }
         if (request.getExpectedHours() != null && request.getExpectedHours().signum() < 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "期望工时不能为负");
         }
@@ -125,8 +137,18 @@ public class WorkhourServiceImpl implements WorkhourService {
         appeal.setStatus("PENDING_REVIEW");
         appealMapper.insert(appeal);
 
-        wh.setConfirmStatus(DISPUTING);
-        workhourMapper.updateById(wh);
+        int rows = workhourMapper.update(null, new LambdaUpdateWrapper<WorkWorkhour>()
+                .eq(WorkWorkhour::getId, wh.getId())
+                .eq(WorkWorkhour::getConfirmStatus, CONFIRMED)
+                .set(WorkWorkhour::getConfirmStatus, DISPUTING));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "工时状态已变化，请刷新后重试");
+        }
+        Employment emp = employmentMapper.selectById(wh.getEmploymentId());
+        if (emp != null) {
+            messageService.notifyEmployer(emp.getEmployerId(), "WORKHOUR", "学生发起工时申诉",
+                    "学生对 " + wh.getPeriodStart() + " 的工时提出申诉，请等待管理员处理。", appeal.getId());
+        }
         return appeal.getId();
     }
 
@@ -136,7 +158,19 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (ROLE_STUDENT.equals(userType)) {
             wrapper.eq(WorkWorkhourAppeal::getStudentId, resolveStudentId(userId));
         } else if (ROLE_EMPLOYER.equals(userType)) {
-            wrapper.eq(WorkWorkhourAppeal::getId, -1L);
+            Set<Long> empIds = employmentIdsOfEmployer(resolveEmployerId(userId));
+            if (empIds.isEmpty()) {
+                wrapper.eq(WorkWorkhourAppeal::getId, -1L);
+            } else {
+                List<Long> whIds = workhourMapper.selectList(Wrappers.<WorkWorkhour>lambdaQuery()
+                                .in(WorkWorkhour::getEmploymentId, empIds))
+                        .stream().map(WorkWorkhour::getId).toList();
+                if (whIds.isEmpty()) {
+                    wrapper.eq(WorkWorkhourAppeal::getId, -1L);
+                } else {
+                    wrapper.in(WorkWorkhourAppeal::getWorkhourId, whIds);
+                }
+            }
         }
         wrapper.eq(StringUtils.hasText(status), WorkWorkhourAppeal::getStatus, status)
                 .orderByDesc(WorkWorkhourAppeal::getId);
@@ -157,20 +191,35 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (!"PENDING_REVIEW".equals(appeal.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
         }
-        WorkWorkhourAppeal update = new WorkWorkhourAppeal();
-        update.setId(appeal.getId());
-        update.setAdminRemark(request.getAdminRemark());
-        update.setStatus(Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED");
-        appealMapper.updateById(update);
+        // 条件更新，防止重复审核
+        String nextStatus = Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED";
+        int rows = appealMapper.update(null, new LambdaUpdateWrapper<WorkWorkhourAppeal>()
+                .eq(WorkWorkhourAppeal::getId, appeal.getId())
+                .eq(WorkWorkhourAppeal::getStatus, "PENDING_REVIEW")
+                .set(WorkWorkhourAppeal::getStatus, nextStatus)
+                .set(WorkWorkhourAppeal::getAdminRemark, request.getAdminRemark()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
+        }
 
         WorkWorkhour wh = workhourMapper.selectById(appeal.getWorkhourId());
         if (wh != null) {
-            wh.setConfirmStatus(PENDING);
+            // 申诉处理完毕回到待确认：同意则按期望工时修正，驳回则维持原工时由单位重新确认
+            LambdaUpdateWrapper<WorkWorkhour> update = new LambdaUpdateWrapper<WorkWorkhour>()
+                    .eq(WorkWorkhour::getId, wh.getId())
+                    .eq(WorkWorkhour::getConfirmStatus, DISPUTING)
+                    .set(WorkWorkhour::getConfirmStatus, PENDING)
+                    .set(WorkWorkhour::getConfirmedBy, null)
+                    .set(WorkWorkhour::getConfirmTime, null);
             if (Boolean.TRUE.equals(request.getApproved()) && appeal.getExpectedHours() != null) {
-                wh.setWorkHours(appeal.getExpectedHours());
+                update.set(WorkWorkhour::getWorkHours, appeal.getExpectedHours());
             }
-            workhourMapper.updateById(wh);
+            workhourMapper.update(null, update);
         }
+        messageService.notifyStudent(appeal.getStudentId(), "WORKHOUR_APPEAL",
+                "工时申诉已处理",
+                Boolean.TRUE.equals(request.getApproved()) ? "你的工时申诉已通过，工时已修正。" : "你的工时申诉未通过，维持原工时。",
+                appeal.getId());
     }
 
     // ===================== 内部方法 =====================
@@ -204,8 +253,11 @@ public class WorkhourServiceImpl implements WorkhourService {
         } else {
             empIds = null; // 管理员全量
         }
-        if (employmentId != null) {
-            empIds = empIds == null ? Set.of(employmentId) : Set.of(employmentId);
+        if (employmentId != null && empIds != null && !empIds.contains(employmentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权查看该雇佣记录的工时", 403);
+        }
+        if (employmentId != null && empIds == null) {
+            empIds = Set.of(employmentId); // 仅管理员可按任意雇佣记录筛选
         }
         return empIds;
     }

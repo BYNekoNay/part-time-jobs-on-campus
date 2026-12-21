@@ -30,5 +30,8 @@ public interface JobService {
 
     void unfavorite(Long userId, Long favoriteId);
 
+    /** 按岗位 id 取消收藏 */
+    void unfavoriteByJob(Long userId, Long jobId);
+
     Page<JobFavoriteVO> myFavorites(Long userId, Long page, Long size);
 }

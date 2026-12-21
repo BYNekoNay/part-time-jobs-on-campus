@@ -168,3 +168,8 @@ export const whStatus = (s) => WORKHOUR_CONFIRM[s] || { label: s || '-', type: '
 export const appealStatus = (s) => COMMON_APPEAL_STATUS[s] || { label: s || '-', type: 'info' }
 export const settle = (s) => SETTLEMENT_TYPE[s] || { label: s || '-', type: 'info' }
 export const intensity = (s) => WORK_INTENSITY[s] || { label: s || '-', type: 'info' }
+export const fmtMoney = (v) => Number(v || 0).toFixed(2)
+export const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
+export const hasDeduction = (row) => Number(row.deductionAmount || 0) > 0 && !!row.deductionDetail && !['无', '无扣除'].includes(row.deductionDetail)
+export const deductionText = (row) => (hasDeduction(row) ? row.deductionDetail : '无扣除')
+

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 820" font-family="'Microsoft YaHei','SimHei',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- 实体框辅助函数：用矩形表示实体，菱形下方标注关系 -->
+  <!-- 用户/角色 -->
+  <rect x="30" y="30" width="200" height="120" rx="8" fill="#eef4fb" stroke="#2b6cb0" stroke-width="1.8"/>
+  <text x="130" y="55" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a365d">sys_user 用户</text>
+  <text x="130" y="78" text-anchor="middle" font-size="11.5" fill="#475569">id / username / password</text>
+  <text x="130" y="96" text-anchor="middle" font-size="11.5" fill="#475569">user_type / nickname</text>
+  <text x="130" y="114" text-anchor="middle" font-size="11.5" fill="#475569">status / create_time</text>
+  <text x="130" y="136" text-anchor="middle" font-size="11.5" fill="#64748b">（学生/单位/管理员三角色）</text>
+
+  <rect x="300" y="30" width="200" height="120" rx="8" fill="#fef6e7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="400" y="55" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">student_profile 学生档案</text>
+  <text x="400" y="78" text-anchor="middle" font-size="11.5" fill="#475569">student_no / college / major</text>
+  <text x="400" y="96" text-anchor="middle" font-size="11.5" fill="#475569">gender / phone / hobby</text>
+  <text x="400" y="114" text-anchor="middle" font-size="11.5" fill="#475569">free_time / family_info</text>
+
+  <rect x="560" y="30" width="200" height="120" rx="8" fill="#eefbf3" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="660" y="55" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">employer_profile 单位档案</text>
+  <text x="660" y="78" text-anchor="middle" font-size="11.5" fill="#475569">employer_name / type</text>
+  <text x="660" y="96" text-anchor="middle" font-size="11.5" fill="#475569">contact / qualification</text>
+  <text x="660" y="114" text-anchor="middle" font-size="11.5" fill="#475569">reputation_level / status</text>
+
+  <line x1="230" y1="90" x2="296" y2="90" stroke="#64748b" stroke-width="1.4"/>
+  <text x="263" y="82" text-anchor="middle" font-size="11" fill="#475569">1 : 1</text>
+  <line x1="500" y1="90" x2="556" y2="90" stroke="#64748b" stroke-width="1.4"/>
+  <text x="528" y="82" text-anchor="middle" font-size="11" fill="#475569">1 : 1</text>
+
+  <!-- 岗位 -->
+  <rect x="90" y="240" width="220" height="150" rx="8" fill="#eef4fb" stroke="#2b6cb0" stroke-width="1.8"/>
+  <text x="200" y="265" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a365d">work_job_position 岗位</text>
+  <text x="200" y="288" text-anchor="middle" font-size="11.5" fill="#475569">job_name / job_type</text>
+  <text x="200" y="306" text-anchor="middle" font-size="11.5" fill="#475569">work_location / work_time</text>
+  <text x="200" y="324" text-anchor="middle" font-size="11.5" fill="#475569">salary_standard / recruit_count</text>
+  <text x="200" y="342" text-anchor="middle" font-size="11.5" fill="#475569">hired_count / deposit_amount</text>
+  <text x="200" y="360" text-anchor="middle" font-size="11.5" fill="#475569">status / version</text>
+  <line x1="200" y1="150" x2="200" y2="236" stroke="#64748b" stroke-width="1.4"/>
+  <text x="212" y="195" font-size="11" fill="#475569">1 : N 发布</text>
+
+  <!-- 报名 -->
+  <rect x="390" y="250" width="220" height="130" rx="8" fill="#fef6e7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="500" y="275" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">work_application 报名</text>
+  <text x="500" y="298" text-anchor="middle" font-size="11.5" fill="#475569">apply_reason / strengths</text>
+  <text x="500" y="316" text-anchor="middle" font-size="11.5" fill="#475569">status（状态机）</text>
+  <text x="500" y="334" text-anchor="middle" font-size="11.5" fill="#475569">confirm_deadline / version</text>
+  <line x1="310" y1="310" x2="386" y2="310" stroke="#64748b" stroke-width="1.4"/>
+  <text x="348" y="302" text-anchor="middle" font-size="11" fill="#475569">1 : N</text>
+  <line x1="430" y1="150" x2="500" y2="246" stroke="#64748b" stroke-width="1.4"/>
+  <text x="452" y="195" font-size="11" fill="#475569">1 : N 报名</text>
+
+  <!-- 雇佣 -->
+  <rect x="700" y="250" width="240" height="130" rx="8" fill="#eefbf3" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="820" y="275" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">work_employment 雇佣</text>
+  <text x="820" y="298" text-anchor="middle" font-size="11.5" fill="#475569">salary_standard（快照）</text>
+  <text x="820" y="316" text-anchor="middle" font-size="11.5" fill="#475569">status / start_time / end_time</text>
+  <text x="820" y="334" text-anchor="middle" font-size="11.5" fill="#475569">deposit_status</text>
+  <line x1="614" y1="310" x2="696" y2="310" stroke="#64748b" stroke-width="1.4"/>
+  <text x="655" y="302" text-anchor="middle" font-size="11" fill="#475569">1 : 1 生成</text>
+  <line x1="760" y1="150" x2="820" y2="246" stroke="#64748b" stroke-width="1.4"/>
+  <text x="792" y="195" font-size="11" fill="#475569">1 : N</text>
+
+  <!-- 考勤 / 工时 -->
+  <rect x="60" y="500" width="220" height="110" rx="8" fill="#eef4fb" stroke="#2b6cb0" stroke-width="1.8"/>
+  <text x="170" y="525" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a365d">work_attendance 考勤</text>
+  <text x="170" y="548" text-anchor="middle" font-size="11.5" fill="#475569">work_date / check_in / check_out</text>
+  <text x="170" y="566" text-anchor="middle" font-size="11.5" fill="#475569">status / unit_remark</text>
+  <line x1="820" y1="380" x2="170" y2="496" stroke="#64748b" stroke-width="1.4"/>
+  <text x="505" y="430" font-size="11" fill="#475569">1 : N 产生考勤 / 工时</text>
+
+  <rect x="340" y="500" width="220" height="110" rx="8" fill="#eef4fb" stroke="#2b6cb0" stroke-width="1.8"/>
+  <text x="450" y="525" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a365d">work_workhour 工时</text>
+  <text x="450" y="548" text-anchor="middle" font-size="11.5" fill="#475569">stat_period / work_hours</text>
+  <text x="450" y="566" text-anchor="middle" font-size="11.5" fill="#475569">confirm_status</text>
+  <line x1="450" y1="500" x2="450" y2="388" stroke="#64748b" stroke-width="1.4"/>
+
+  <!-- 工资 -->
+  <rect x="620" y="500" width="230" height="110" rx="8" fill="#fef6e7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="735" y="525" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">work_salary_settlement 工资结算单</text>
+  <text x="735" y="548" text-anchor="middle" font-size="11.5" fill="#475569">work_hours / unit_price</text>
+  <text x="735" y="566" text-anchor="middle" font-size="11.5" fill="#475569">gross / deduction / net / status</text>
+  <line x1="735" y1="500" x2="820" y2="388" stroke="#64748b" stroke-width="1.4"/>
+
+  <!-- 信誉 / 仲裁 / 纠纷 / 保证金 -->
+  <rect x="60" y="700" width="200" height="90" rx="8" fill="#f3f1fb" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="160" y="725" text-anchor="middle" font-size="14" font-weight="bold" fill="#4c1d95">work_reputation_evaluation</text>
+  <text x="160" y="745" text-anchor="middle" font-size="11.5" fill="#475569">双向评价 / 维度评分</text>
+  <text x="160" y="762" text-anchor="middle" font-size="11.5" fill="#475569">status（可仲裁）</text>
+
+  <rect x="290" y="700" width="200" height="90" rx="8" fill="#f3f1fb" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="390" y="725" text-anchor="middle" font-size="14" font-weight="bold" fill="#4c1d95">work_arbitration 仲裁</text>
+  <text x="390" y="745" text-anchor="middle" font-size="11.5" fill="#475569">reason / material_ids</text>
+  <text x="390" y="762" text-anchor="middle" font-size="11.5" fill="#475569">status / admin_remark</text>
+  <line x1="264" y1="745" x2="286" y2="745" stroke="#64748b" stroke-width="1.4"/>
+  <text x="275" y="737" text-anchor="middle" font-size="11" fill="#475569">1:N</text>
+
+  <rect x="520" y="700" width="200" height="90" rx="8" fill="#fdf2f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="620" y="725" text-anchor="middle" font-size="14" font-weight="bold" fill="#991b1b">work_dispute 劳动纠纷</text>
+  <text x="620" y="745" text-anchor="middle" font-size="11.5" fill="#475569">dispute_type / description</text>
+  <text x="620" y="762" text-anchor="middle" font-size="11.5" fill="#475569">status / deposit_frozen</text>
+
+  <rect x="750" y="700" width="200" height="90" rx="8" fill="#fef6e7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="850" y="725" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">work_deposit_record 保证金</text>
+  <text x="850" y="745" text-anchor="middle" font-size="11.5" fill="#475569">record_type / amount / balance</text>
+  <text x="850" y="762" text-anchor="middle" font-size="11.5" fill="#475569">relate_biz（关联纠纷）</text>
+
+  <!-- 实体间关系连线 -->
+  <line x1="260" y1="600" x2="160" y2="696" stroke="#64748b" stroke-width="1.2"/>
+  <text x="205" y="650" font-size="10.5" fill="#475569">1:N 评价</text>
+  <line x1="620" y1="605" x2="620" y2="696" stroke="#64748b" stroke-width="1.2"/>
+  <text x="628" y="655" font-size="10.5" fill="#475569">1:N 纠纷</text>
+  <line x1="850" y1="605" x2="850" y2="696" stroke="#64748b" stroke-width="1.2"/>
+  <text x="860" y="655" font-size="10.5" fill="#475569">1:N 流水</text>
+
+  <text x="510" y="810" text-anchor="middle" font-size="12" fill="#64748b">（仅列出核心实体，完整数据表共 36 张，详见附录）</text>
+</svg>

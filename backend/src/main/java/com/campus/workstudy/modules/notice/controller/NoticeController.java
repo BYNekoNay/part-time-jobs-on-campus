@@ -31,8 +31,12 @@ public class NoticeController {
 
     @Operation(summary = "公告列表（已发布，按范围）")
     @GetMapping
-    public Result<Page<NoticeVO>> page(@RequestParam(defaultValue = "1") Long page,
+    public Result<Page<NoticeVO>> page(@RequestParam(required = false) String status,
+                                      @RequestParam(defaultValue = "1") Long page,
                                        @RequestParam(defaultValue = "10") Long size) {
+        if ("ADMIN".equals(UserContext.userType())) {
+            return Result.ok(noticeService.pageForAdmin(status, page, size));
+        }
         return Result.ok(noticeService.page(UserContext.userType(), page, size));
     }
 
@@ -51,3 +55,4 @@ public class NoticeController {
         return Result.ok();
     }
 }
+

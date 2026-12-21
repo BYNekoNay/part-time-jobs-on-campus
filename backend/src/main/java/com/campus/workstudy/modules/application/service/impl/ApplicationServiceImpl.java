@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.application.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -75,6 +76,10 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (!STATUS_PUBLISHED.equals(job.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "岗位未在招聘中");
         }
+        if (job.getHiredCount() != null && job.getRecruitCount() != null
+                && job.getHiredCount() >= job.getRecruitCount()) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "岗位名额已满");
+        }
         Long activeCount = applicationMapper.selectCount(Wrappers.<Application>lambdaQuery()
                 .eq(Application::getStudentId, studentId)
                 .eq(Application::getJobId, request.getJobId())
@@ -93,6 +98,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         application.setFreeTime(request.getFreeTime());
         application.setStatus(STATUS_PENDING_REVIEW);
         applicationMapper.insert(application);
+        messageService.notifyEmployer(job.getEmployerId(), "APPLICATION", "收到新的报名",
+                "有学生报名了你的岗位《" + job.getJobName() + "》，请及时审核。", application.getId());
         return application.getId();
     }
 
@@ -138,10 +145,13 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (!STATUS_PENDING_REVIEW.equals(application.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核报名可撤销");
         }
-        Application update = new Application();
-        update.setId(applicationId);
-        update.setStatus(STATUS_CANCELLED);
-        applicationMapper.updateById(update);
+        int rows = applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, applicationId)
+                .eq(Application::getStatus, STATUS_PENDING_REVIEW)
+                .set(Application::getStatus, STATUS_CANCELLED));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "报名状态已变化，请刷新后重试");
+        }
     }
 
     @Override
@@ -176,18 +186,21 @@ public class ApplicationServiceImpl implements ApplicationService {
             expireOne(application);
             throw new BizException(ResultCode.ILLEGAL_STATE, "确认已超时，名额已释放");
         }
-        Application update = new Application();
-        update.setId(applicationId);
-        if (Boolean.TRUE.equals(request.getConfirmed())) {
-            update.setStatus(STATUS_ACTIVE);
-            update.setConfirmTime(LocalDateTime.now());
+        boolean confirmed = Boolean.TRUE.equals(request.getConfirmed());
+        // 条件更新抢占状态变更权，防止并发重复确认/重复释放名额
+        int rows = applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, applicationId)
+                .eq(Application::getStatus, STATUS_AWAIT_CONFIRM)
+                .set(Application::getStatus, confirmed ? STATUS_ACTIVE : STATUS_CANCELLED)
+                .set(Application::getConfirmTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "报名状态已变化，请刷新后重试");
+        }
+        if (confirmed) {
             createEmployment(application);
         } else {
-            update.setStatus(STATUS_CANCELLED);
-            update.setConfirmTime(LocalDateTime.now());
             releaseSlot(application.getJobId());
         }
-        applicationMapper.updateById(update);
     }
 
     private void createEmployment(Application application) {
@@ -223,12 +236,23 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (!STATUS_UNIT_REJECTED.equals(application.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅被单位拒绝的报名可申诉");
         }
-        ApplicationAppeal exists = appealMapper.selectOne(Wrappers.<ApplicationAppeal>lambdaQuery()
-                .eq(ApplicationAppeal::getApplicationId, request.getApplicationId())
-                .eq(ApplicationAppeal::getStatus, APPEAL_OPEN)
-                .last("LIMIT 1"));
-        if (exists != null) {
-            throw new BizException(ResultCode.DATA_CONFLICT, "该报名已有进行中的申诉");
+        // 申诉时限：自审核拒绝起 7 天内
+        if (application.getAuditTime() != null
+                && application.getAuditTime().plusDays(APPEAL_VALID_DAYS).isBefore(LocalDateTime.now())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "已超过 7 天申诉期限");
+        }
+        // 同一报名仅可申诉一次
+        Long appealCount = appealMapper.selectCount(Wrappers.<ApplicationAppeal>lambdaQuery()
+                .eq(ApplicationAppeal::getApplicationId, request.getApplicationId()));
+        if (appealCount > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该报名已提交过申诉，不可重复申诉");
+        }
+        int rows = applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, application.getId())
+                .eq(Application::getStatus, STATUS_UNIT_REJECTED)
+                .set(Application::getStatus, STATUS_APPEALING));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "报名状态已变化，请刷新后重试");
         }
 
         ApplicationAppeal appeal = new ApplicationAppeal();
@@ -238,11 +262,6 @@ public class ApplicationServiceImpl implements ApplicationService {
         appeal.setStatus(APPEAL_OPEN);
         appeal.setDeadline(LocalDateTime.now().plusDays(APPEAL_VALID_DAYS));
         appealMapper.insert(appeal);
-
-        Application update = new Application();
-        update.setId(application.getId());
-        update.setStatus(STATUS_APPEALING);
-        applicationMapper.updateById(update);
         return appeal.getId();
     }
 
@@ -273,26 +292,26 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (!APPEAL_OPEN.equals(appeal.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
         }
-        ApplicationAppeal update = new ApplicationAppeal();
-        update.setId(appeal.getId());
-        update.setAdminRemark(request.getAdminRemark());
-        update.setStatus(Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED");
-        appealMapper.updateById(update);
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        int appealRows = appealMapper.update(null, new LambdaUpdateWrapper<ApplicationAppeal>()
+                .eq(ApplicationAppeal::getId, appeal.getId())
+                .eq(ApplicationAppeal::getStatus, APPEAL_OPEN)
+                .set(ApplicationAppeal::getAdminRemark, request.getAdminRemark())
+                .set(ApplicationAppeal::getStatus, approved ? "APPROVED" : "REJECTED"));
+        if (appealRows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
+        }
 
         Application application = applicationMapper.selectById(appeal.getApplicationId());
         if (application != null) {
-            Application appUpdate = new Application();
-            appUpdate.setId(application.getId());
-            if (Boolean.TRUE.equals(request.getApproved())) {
-                appUpdate.setStatus(STATUS_PENDING_REVIEW);
-                appUpdate.setRejectReason(null);
-            } else {
-                appUpdate.setStatus(STATUS_UNIT_REJECTED);
-            }
-            applicationMapper.updateById(appUpdate);
+            applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                    .eq(Application::getId, application.getId())
+                    .eq(Application::getStatus, STATUS_APPEALING)
+                    .set(Application::getStatus, approved ? STATUS_PENDING_REVIEW : STATUS_UNIT_REJECTED)
+                    .set(!approved, Application::getRejectReason, application.getRejectReason()));
 
             String jobName = jobNameOf(application.getJobId());
-            if (Boolean.TRUE.equals(request.getApproved())) {
+            if (approved) {
                 messageService.notifyStudent(application.getStudentId(), "APPLICATION_APPEAL",
                         "申诉通过", "你的申诉已通过，《" + jobName + "》报名恢复待审核状态。", appeal.getId());
             } else {
@@ -356,7 +375,17 @@ public class ApplicationServiceImpl implements ApplicationService {
             update.setRejectReason(rejectReason);
             update.setAuditTime(LocalDateTime.now());
         }
-        applicationMapper.updateById(update);
+        // 条件更新：仅 PENDING_REVIEW 可流转，并发审核时后到者失败并回滚已占名额
+        LambdaUpdateWrapper<Application> guarded = new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, applicationId)
+                .eq(Application::getStatus, STATUS_PENDING_REVIEW)
+                .set(Application::getStatus, update.getStatus())
+                .set(Application::getAuditTime, update.getAuditTime())
+                .set(Application::getConfirmDeadline, update.getConfirmDeadline())
+                .set(Application::getRejectReason, update.getRejectReason());
+        if (applicationMapper.update(null, guarded) == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "报名状态已变化，请刷新后重试");
+        }
         if (Boolean.TRUE.equals(approved)) {
             messageService.notifyStudent(application.getStudentId(), "APPLICATION_REVIEW",
                     "报名审核通过", "你的报名《" + job.getJobName() + "》已通过审核，请在 24 小时内确认录用。", applicationId);
@@ -367,12 +396,14 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     private void expireOne(Application application) {
-        Application update = new Application();
-        update.setId(application.getId());
-        update.setStatus(STATUS_CANCELLED);
-        update.setConfirmTime(LocalDateTime.now());
-        applicationMapper.updateById(update);
-        releaseSlot(application.getJobId());
+        int rows = applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, application.getId())
+                .eq(Application::getStatus, STATUS_AWAIT_CONFIRM)
+                .set(Application::getStatus, STATUS_CANCELLED)
+                .set(Application::getConfirmTime, LocalDateTime.now()));
+        if (rows > 0) {
+            releaseSlot(application.getJobId());
+        }
     }
 
     private boolean tryOccupySlot(Long jobId) {

@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.salary.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -47,7 +48,6 @@ public class SalaryServiceImpl implements SalaryService {
 
     private static final String ROLE_STUDENT = "STUDENT";
     private static final String ROLE_EMPLOYER = "EMPLOYER";
-    private static final String ROLE_ADMIN = "ADMIN";
 
     private static final String STATUS_SUBMIT = "PENDING_SUBMIT";
     private static final String STATUS_ADMIN_REVIEW = "PENDING_ADMIN_REVIEW";
@@ -59,6 +59,8 @@ public class SalaryServiceImpl implements SalaryService {
     private static final String CONFIRM_CONFIRMED = "CONFIRMED";
 
     private static final String APPEAL_PENDING = "PENDING_REVIEW";
+    private static final String SETTLE_PER_SHIFT = "PER_SHIFT";
+    private static final String PERIOD_DAY = "DAY";
 
     private final WorkSalarySettlementMapper settlementMapper;
     private final WorkSalaryAppealMapper appealMapper;
@@ -82,38 +84,74 @@ public class SalaryServiceImpl implements SalaryService {
             throw new BizException(ResultCode.NOT_FOUND, "雇佣记录不存在", 404);
         }
 
-        // 与该周期重叠的同类结算单判断：周期完全相同的单不可重复生成（提交前可多次修改）
-        WorkSalarySettlement exists = settlementMapper.selectOne(Wrappers.<WorkSalarySettlement>lambdaQuery()
+        // 周期重叠校验（区间相交），已存在的待提交结算单可直接覆盖修改
+        List<WorkSalarySettlement> overlaps = settlementMapper.selectList(Wrappers.<WorkSalarySettlement>lambdaQuery()
                 .eq(WorkSalarySettlement::getEmploymentId, request.getEmploymentId())
-                .eq(WorkSalarySettlement::getPeriodStart, request.getPeriodStart())
-                .eq(WorkSalarySettlement::getPeriodEnd, request.getPeriodEnd())
-                .last("LIMIT 1"));
-        if (exists != null) {
-            throw new BizException(ResultCode.DATA_CONFLICT, "该雇佣在此周期的结算单已存在");
+                .le(WorkSalarySettlement::getPeriodStart, request.getPeriodEnd())
+                .ge(WorkSalarySettlement::getPeriodEnd, request.getPeriodStart()));
+        WorkSalarySettlement editable = null;
+        if (!overlaps.isEmpty()) {
+            if (overlaps.size() == 1 && STATUS_SUBMIT.equals(overlaps.get(0).getStatus())) {
+                editable = overlaps.get(0);
+            } else {
+                throw new BizException(ResultCode.DATA_CONFLICT, "结算周期与已有结算单重叠");
+            }
         }
 
-        BigDecimal workHours = confirmedHours(request.getEmploymentId(), request.getPeriodStart(), request.getPeriodEnd());
-        BigDecimal unitPrice = employment.getSalaryStandard();
-        BigDecimal gross = workHours.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
         BigDecimal deduction = request.getDeductionAmount() == null ? BigDecimal.ZERO
                 : request.getDeductionAmount().setScale(2, RoundingMode.HALF_UP);
+        if (deduction.signum() < 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "扣除金额不能为负");
+        }
+        String deductionDetail = StringUtils.hasText(request.getDeductionDetail()) ? request.getDeductionDetail().trim() : "无";
+        if (deduction.signum() > 0 && ("无".equals(deductionDetail) || "无扣除".equals(deductionDetail))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "存在扣除金额时必须填写扣除明细");
+        }
+
+        List<WorkWorkhour> confirmedRows = confirmedDayRows(request.getEmploymentId(),
+                request.getPeriodStart(), request.getPeriodEnd(), editable == null ? null : editable.getId());
+        if (confirmedRows.isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "该周期没有已确认的日工时，无法生成结算单");
+        }
+        BigDecimal workHours = confirmedRows.stream().map(WorkWorkhour::getWorkHours)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int shiftCount = (int) confirmedRows.stream()
+                .filter(r -> r.getWorkHours() != null && r.getWorkHours().signum() > 0).count();
+        if (workHours.signum() <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "该周期已确认工时为 0，无法生成结算单");
+        }
+
+        JobPosition job = jobPositionMapper.selectById(employment.getJobId());
+        boolean perShift = job != null && SETTLE_PER_SHIFT.equals(job.getSettlementType());
+        BigDecimal unitPrice = employment.getSalaryStandard();
+        BigDecimal gross = perShift
+                ? unitPrice.multiply(BigDecimal.valueOf(shiftCount)).setScale(2, RoundingMode.HALF_UP)
+                : workHours.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+        if (deduction.compareTo(gross) > 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "扣除金额不能超过应发工资");
+        }
         BigDecimal net = gross.subtract(deduction).setScale(2, RoundingMode.HALF_UP);
 
-        WorkSalarySettlement st = new WorkSalarySettlement();
+        WorkSalarySettlement st = editable == null ? new WorkSalarySettlement() : editable;
         st.setEmploymentId(employment.getId());
         st.setStudentId(employment.getStudentId());
         st.setEmployerId(employerId);
         st.setPeriodStart(request.getPeriodStart());
         st.setPeriodEnd(request.getPeriodEnd());
         st.setWorkHours(workHours);
+        st.setShiftCount(shiftCount);
         st.setUnitPrice(unitPrice);
         st.setGrossAmount(gross);
         st.setDeductionAmount(deduction);
         st.setNetAmount(net);
-        st.setDeductionDetail(StringUtils.hasText(request.getDeductionDetail()) ? request.getDeductionDetail() : "无");
+        st.setDeductionDetail(deductionDetail);
         st.setStatus(STATUS_SUBMIT);
         st.setConfirmStatus(CONFIRM_UNCONFIRMED);
-        settlementMapper.insert(st);
+        if (editable == null) {
+            settlementMapper.insert(st);
+        } else {
+            settlementMapper.updateById(st);
+        }
         return st.getId();
     }
 
@@ -125,11 +163,7 @@ public class SalaryServiceImpl implements SalaryService {
         if (!employerId.equals(st.getEmployerId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权操作他人结算单", 403);
         }
-        if (!STATUS_SUBMIT.equals(st.getStatus())) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "仅待提交状态的结算单可提交");
-        }
-        st.setStatus(STATUS_ADMIN_REVIEW);
-        settlementMapper.updateById(st);
+        transition(settlementId, STATUS_SUBMIT, STATUS_ADMIN_REVIEW, null);
     }
 
     @Override
@@ -139,13 +173,15 @@ public class SalaryServiceImpl implements SalaryService {
         if (!STATUS_ADMIN_REVIEW.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待管理员审核状态的结算单可审核");
         }
-        if (Boolean.TRUE.equals(request.getApproved())) {
-            st.setStatus(STATUS_APPROVED);
-        } else {
-            st.setStatus(STATUS_SUBMIT);
+        String target = Boolean.TRUE.equals(request.getApproved()) ? STATUS_APPROVED : STATUS_SUBMIT;
+        LambdaUpdateWrapper<WorkSalarySettlement> update = new LambdaUpdateWrapper<WorkSalarySettlement>()
+                .eq(WorkSalarySettlement::getId, settlementId)
+                .eq(WorkSalarySettlement::getStatus, STATUS_ADMIN_REVIEW)
+                .set(WorkSalarySettlement::getStatus, target)
+                .set(WorkSalarySettlement::getAuditTime, LocalDateTime.now());
+        if (settlementMapper.update(null, update) == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "结算单状态已变化，请刷新后重试");
         }
-        st.setAuditTime(LocalDateTime.now());
-        settlementMapper.updateById(st);
     }
 
     @Override
@@ -155,9 +191,14 @@ public class SalaryServiceImpl implements SalaryService {
         if (!STATUS_APPROVED.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅已审核待发放的结算单可发放");
         }
-        st.setVoucherId(request.getVoucherId());
-        st.setStatus(STATUS_PAID);
-        settlementMapper.updateById(st);
+        LambdaUpdateWrapper<WorkSalarySettlement> update = new LambdaUpdateWrapper<WorkSalarySettlement>()
+                .eq(WorkSalarySettlement::getId, settlementId)
+                .eq(WorkSalarySettlement::getStatus, STATUS_APPROVED)
+                .set(WorkSalarySettlement::getVoucherId, request.getVoucherId())
+                .set(WorkSalarySettlement::getStatus, STATUS_PAID);
+        if (settlementMapper.update(null, update) == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "结算单状态已变化，请刷新后重试");
+        }
         String jobName = jobNameOf(st);
         messageService.notifyStudent(st.getStudentId(), "SALARY",
                 "工资已发放", "《" + jobName + "》工资 ¥" + st.getNetAmount() + " 已发放，请确认收款。", st.getId());
@@ -171,11 +212,19 @@ public class SalaryServiceImpl implements SalaryService {
         if (!studentId.equals(st.getStudentId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权确认他人工资", 403);
         }
+        if (!STATUS_PAID.equals(st.getStatus()) && !STATUS_DISPUTING.equals(st.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅已发放的工资可确认收款");
+        }
         if (CONFIRM_CONFIRMED.equals(st.getConfirmStatus())) {
             throw new BizException(ResultCode.DATA_CONFLICT, "已确认，无需重复操作");
         }
-        st.setConfirmStatus(CONFIRM_CONFIRMED);
-        settlementMapper.updateById(st);
+        int rows = settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
+                .eq(WorkSalarySettlement::getId, settlementId)
+                .eq(WorkSalarySettlement::getConfirmStatus, CONFIRM_UNCONFIRMED)
+                .set(WorkSalarySettlement::getConfirmStatus, CONFIRM_CONFIRMED));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "已确认，无需重复操作");
+        }
     }
 
     @Override
@@ -199,6 +248,13 @@ public class SalaryServiceImpl implements SalaryService {
         if (!STATUS_APPROVED.equals(st.getStatus()) && !STATUS_PAID.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅已审核或已发放的工资可申诉");
         }
+        int rows = settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
+                .eq(WorkSalarySettlement::getId, settlementId)
+                .in(WorkSalarySettlement::getStatus, STATUS_APPROVED, STATUS_PAID)
+                .set(WorkSalarySettlement::getStatus, STATUS_DISPUTING));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "结算单状态已变化，请刷新后重试");
+        }
         WorkSalaryAppeal appeal = new WorkSalaryAppeal();
         appeal.setSettlementId(settlementId);
         appeal.setStudentId(studentId);
@@ -206,9 +262,6 @@ public class SalaryServiceImpl implements SalaryService {
         appeal.setReason(request.getReason());
         appeal.setStatus(APPEAL_PENDING);
         appealMapper.insert(appeal);
-
-        st.setStatus(STATUS_DISPUTING);
-        settlementMapper.updateById(st);
         return appeal.getId();
     }
 
@@ -219,7 +272,7 @@ public class SalaryServiceImpl implements SalaryService {
         applyScope(wrapper, userId, userType);
         wrapper.ge(start != null, WorkSalarySettlement::getPeriodStart, start)
                 .le(end != null, WorkSalarySettlement::getPeriodEnd, end)
-                .like(StringUtils.hasText(status), WorkSalarySettlement::getStatus, status)
+                .eq(StringUtils.hasText(status), WorkSalarySettlement::getStatus, status)
                 .orderByDesc(WorkSalarySettlement::getId);
         Page<WorkSalarySettlement> paged = settlementMapper.selectPage(new Page<>(page, size), wrapper);
         List<SalarySettlementVO> records = toVOList(paged.getRecords());
@@ -234,7 +287,15 @@ public class SalaryServiceImpl implements SalaryService {
         if (ROLE_STUDENT.equals(userType)) {
             wrapper.eq(WorkSalaryAppeal::getStudentId, resolveStudentId(userId));
         } else if (ROLE_EMPLOYER.equals(userType)) {
-            wrapper.eq(WorkSalaryAppeal::getId, -1L);
+            Long employerId = resolveEmployerId(userId);
+            List<Long> settlementIds = settlementMapper.selectList(Wrappers.<WorkSalarySettlement>lambdaQuery()
+                            .eq(WorkSalarySettlement::getEmployerId, employerId))
+                    .stream().map(WorkSalarySettlement::getId).toList();
+            if (settlementIds.isEmpty()) {
+                wrapper.eq(WorkSalaryAppeal::getId, -1L);
+            } else {
+                wrapper.in(WorkSalaryAppeal::getSettlementId, settlementIds);
+            }
         }
         wrapper.eq(StringUtils.hasText(status), WorkSalaryAppeal::getStatus, status)
                 .orderByDesc(WorkSalaryAppeal::getId);
@@ -255,41 +316,74 @@ public class SalaryServiceImpl implements SalaryService {
         if (!APPEAL_PENDING.equals(appeal.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
         }
-        WorkSalaryAppeal update = new WorkSalaryAppeal();
-        update.setId(appeal.getId());
-        update.setStatus(Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED");
-        update.setAdminRemark(request.getAdminRemark());
-        appealMapper.updateById(update);
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        int rows = appealMapper.update(null, new LambdaUpdateWrapper<WorkSalaryAppeal>()
+                .eq(WorkSalaryAppeal::getId, appeal.getId())
+                .eq(WorkSalaryAppeal::getStatus, APPEAL_PENDING)
+                .set(WorkSalaryAppeal::getStatus, approved ? "APPROVED" : "REJECTED")
+                .set(WorkSalaryAppeal::getAdminRemark, request.getAdminRemark()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
+        }
 
         WorkSalarySettlement st = settlementMapper.selectById(appeal.getSettlementId());
-        if (st != null) {
-            // 申诉不成立回原状态；成立回待管理员审核重新核算
-            st.setStatus(Boolean.TRUE.equals(request.getApproved()) ? STATUS_ADMIN_REVIEW
-                    : (STATUS_PAID.equals(st.getStatus()) ? STATUS_PAID : STATUS_APPROVED));
-            settlementMapper.updateById(st);
+        if (st == null) {
+            return;
+        }
+        if (approved) {
+            // 申诉成立：回到待提交，由单位修改后重新送审，不能直接回到 PENDING_ADMIN_REVIEW
+            settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
+                    .eq(WorkSalarySettlement::getId, st.getId())
+                    .eq(WorkSalarySettlement::getStatus, STATUS_DISPUTING)
+                    .set(WorkSalarySettlement::getStatus, STATUS_SUBMIT)
+                    .set(WorkSalarySettlement::getConfirmStatus, CONFIRM_UNCONFIRMED)
+                    .set(WorkSalarySettlement::getAuditTime, null));
+        } else {
+            // 申诉驳回：恢复申诉前状态（未确认收款 → PAID，已确认收款 → APPROVED）
+            String restore = CONFIRM_CONFIRMED.equals(st.getConfirmStatus()) ? STATUS_APPROVED : STATUS_PAID;
+            settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
+                    .eq(WorkSalarySettlement::getId, st.getId())
+                    .eq(WorkSalarySettlement::getStatus, STATUS_DISPUTING)
+                    .set(WorkSalarySettlement::getStatus, restore));
         }
     }
 
     // ===================== 内部方法 =====================
 
-    private BigDecimal confirmedHours(Long employmentId, LocalDate start, LocalDate end) {
+    private void transition(Long settlementId, String from, String to, LocalDateTime auditTime) {
+        LambdaUpdateWrapper<WorkSalarySettlement> update = new LambdaUpdateWrapper<WorkSalarySettlement>()
+                .eq(WorkSalarySettlement::getId, settlementId)
+                .eq(WorkSalarySettlement::getStatus, from)
+                .set(WorkSalarySettlement::getStatus, to);
+        if (auditTime != null) {
+            update.set(WorkSalarySettlement::getAuditTime, auditTime);
+        }
+        if (settlementMapper.update(null, update) == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "结算单状态已变化，请刷新后重试");
+        }
+    }
+
+    /**
+     * 仅统计 DAY 粒度的已确认工时，排除已被其他有效结算单覆盖的工时。
+     */
+    private List<WorkWorkhour> confirmedDayRows(Long employmentId, LocalDate start, LocalDate end, Long selfId) {
         List<WorkWorkhour> rows = workhourMapper.selectList(Wrappers.<WorkWorkhour>lambdaQuery()
                 .eq(WorkWorkhour::getEmploymentId, employmentId)
+                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
                 .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED")
                 .ge(WorkWorkhour::getPeriodStart, start)
                 .le(WorkWorkhour::getPeriodEnd, end));
         if (rows.isEmpty()) {
-            return BigDecimal.ZERO;
+            return List.of();
         }
-        // 已提交过的结算单视为已结算，其覆盖的工时不再重复计入新结算
         List<WorkSalarySettlement> settled = settlementMapper.selectList(
                 Wrappers.<WorkSalarySettlement>lambdaQuery()
                         .eq(WorkSalarySettlement::getEmploymentId, employmentId)
-                        .ne(WorkSalarySettlement::getStatus, STATUS_SUBMIT));
+                        .ne(WorkSalarySettlement::getStatus, STATUS_SUBMIT)
+                        .ne(selfId != null, WorkSalarySettlement::getId, selfId));
         return rows.stream()
                 .filter(w -> settled.stream().noneMatch(s -> covered(w, s)))
-                .map(WorkWorkhour::getWorkHours)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .toList();
     }
 
     private boolean covered(WorkWorkhour workhour, WorkSalarySettlement settlement) {
@@ -356,11 +450,13 @@ public class SalaryServiceImpl implements SalaryService {
                 JobPosition job = jobMap.get(emp.getJobId());
                 if (job != null) {
                     vo.setJobName(job.getJobName());
+                    vo.setSettlementType(job.getSettlementType());
                 }
             }
             vo.setPeriodStart(s.getPeriodStart());
             vo.setPeriodEnd(s.getPeriodEnd());
             vo.setWorkHours(s.getWorkHours());
+            vo.setShiftCount(s.getShiftCount());
             vo.setUnitPrice(s.getUnitPrice());
             vo.setGrossAmount(s.getGrossAmount());
             vo.setDeductionAmount(s.getDeductionAmount());

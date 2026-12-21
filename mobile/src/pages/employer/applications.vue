@@ -75,6 +75,7 @@ import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getApplications, reviewApplication } from '@/api/application'
 import { appStatus, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const statusTabs = [
   { value: '', label: '全部' },
@@ -261,3 +262,4 @@ onShow(() => {
 .load-more { padding: 24rpx 0; text-align: center; }
 .load-more-text { font-size: 24rpx; color: $primary-deep; }
 </style>
+

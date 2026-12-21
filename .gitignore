@@ -2,13 +2,31 @@
 backend/target/
 *.class
 backend/run.log
+*.log
 
 # Node / 前端
 web/node_modules/
 web/dist/
 mobile/node_modules/
 mobile/dist/
+unpackage/
 npm-debug.log*
+
+# 本地临时脚本与工具产物
+web/.*.cjs
+web/.smoke-*.cjs
+scripts/tmp*
+.tmp/
+.trae/
+.workbuddy/
+.claude/
+
+# 密钥与环境配置
+.env
+*.env
+!.env.example
+deploy/workstudy.env
+backend/src/main/resources/application-local.yml
 
 # IDE
 .idea/

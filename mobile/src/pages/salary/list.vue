@@ -113,6 +113,7 @@ import { onShow } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getSalaries, confirmSalary, appealSalary, getSalaryAppeals } from '@/api/salary'
 import { salaryStatus, salaryConfirm, salaryAppealType, appealStatus, fmtTime, hasDeduction, deductionText } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const APPEAL_TYPES = [
   { value: 'TIMELINESS', label: '及时性' },
@@ -369,3 +370,4 @@ onShow(() => {
 .submit-btn.disabled { opacity: 0.6; }
 .submit-btn-text { font-size: 30rpx; color: #fff; letter-spacing: 4rpx; }
 </style>
+

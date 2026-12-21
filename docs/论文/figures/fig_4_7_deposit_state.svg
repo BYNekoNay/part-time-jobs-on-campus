@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 480" font-family="'Microsoft YaHei','SimHei',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- 状态：缴纳 -->
+  <rect x="30" y="180" width="150" height="70" rx="10" fill="#eefbf3" stroke="#16a34a" stroke-width="2"/>
+  <text x="105" y="212" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">PAID</text>
+  <text x="105" y="234" text-anchor="middle" font-size="12" fill="#475569">已缴纳</text>
+
+  <!-- 状态：冻结 -->
+  <rect x="280" y="180" width="150" height="70" rx="10" fill="#fef6e7" stroke="#d97706" stroke-width="2"/>
+  <text x="355" y="212" text-anchor="middle" font-size="14" font-weight="bold" fill="#92400e">FROZEN</text>
+  <text x="355" y="234" text-anchor="middle" font-size="12" fill="#475569">已冻结</text>
+
+  <!-- 终态 -->
+  <rect x="530" y="80" width="150" height="70" rx="10" fill="#fdf2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="605" y="112" text-anchor="middle" font-size="14" font-weight="bold" fill="#991b1b">DEDUCTED</text>
+  <text x="605" y="134" text-anchor="middle" font-size="12" fill="#475569">已扣除</text>
+
+  <rect x="530" y="210" width="150" height="70" rx="10" fill="#eefbf3" stroke="#16a34a" stroke-width="2"/>
+  <text x="605" y="242" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">REFUNDED</text>
+  <text x="605" y="264" text-anchor="middle" font-size="12" fill="#475569">已退还</text>
+
+  <rect x="530" y="340" width="150" height="70" rx="10" fill="#eef4fb" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="605" y="372" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a365d">UNFROZEN</text>
+  <text x="605" y="394" text-anchor="middle" font-size="12" fill="#475569">已解冻</text>
+
+  <!-- 流转 -->
+  <line x1="184" y1="215" x2="276" y2="215" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="230" y="206" text-anchor="middle" font-size="11.5" fill="#475569">发布岗位冻结</text>
+  <text x="230" y="240" text-anchor="middle" font-size="11" fill="#475569">（按信誉等级比例）</text>
+
+  <line x1="434" y1="200" x2="526" y2="128" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="486" y="150" text-anchor="middle" font-size="11.5" fill="#475569">纠纷成立扣除</text>
+
+  <line x1="434" y1="230" x2="526" y2="248" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="486" y="262" text-anchor="middle" font-size="11.5" fill="#475569">岗位结束退还</text>
+
+  <line x1="434" y1="250" x2="526" y2="372" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="500" y="330" text-anchor="middle" font-size="11.5" fill="#475569">纠纷/异常解除解冻</text>
+
+  <!-- 比例配置说明 -->
+  <rect x="30" y="40" width="640" height="90" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="350" y="68" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1e293b">保证金比例配置（work_deposit_config）</text>
+  <text x="350" y="90" text-anchor="middle" font-size="12" fill="#475569">管理员按单位信誉等级 S / A / B / C 设置岗位工资总额比例</text>
+  <text x="350" y="112" text-anchor="middle" font-size="12" fill="#475569">信誉度低的单位需缴纳更高比例保证金，形成风险联动约束</text>
+  <line x1="350" y1="130" x2="105" y2="176" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#arrow)"/>
+</svg>

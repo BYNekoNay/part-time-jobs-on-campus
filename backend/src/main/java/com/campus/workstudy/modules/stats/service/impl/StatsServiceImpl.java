@@ -95,12 +95,10 @@ public class StatsServiceImpl implements StatsService {
         vo.setDisputePending(disputeTotalOfStatus("PENDING"));
         vo.setDisputeProcessing(disputeTotalOfStatus("PROCESSING"));
 
-        vo.setLowReputationEmployers(countByScore(employerProfileMapper,
-                Wrappers.lambdaQuery(EmployerProfile.class)));
-        vo.setLowReputationStudents(countByScore(studentProfileMapper,
-                Wrappers.lambdaQuery(StudentProfile.class)));
+        vo.setLowReputationEmployers(countBelowScore(employerProfileMapper, 80));
+        vo.setLowReputationStudents(countBelowScore(studentProfileMapper, 80));
 
-        vo.setPendingBlacklist(applicationCountOfActive() > 0 ? 0 : 0);
+        vo.setPendingBlacklist(countBelowScore(studentProfileMapper, 60));
         return vo;
     }
 
@@ -235,12 +233,21 @@ public class StatsServiceImpl implements StatsService {
 
     private long workhourConfirmed() {
         return workhourMapper.selectCount(Wrappers.<WorkWorkhour>lambdaQuery()
+                .eq(WorkWorkhour::getStatPeriod, "DAY")
                 .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED"));
     }
 
     private long workhourConfirmedOfEmployer(Long employerId) {
+        List<Long> empIds = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
+                        .eq(Employment::getEmployerId, employerId))
+                .stream().map(Employment::getId).toList();
+        if (empIds.isEmpty()) {
+            return 0;
+        }
         return workhourMapper.selectCount(Wrappers.<WorkWorkhour>lambdaQuery()
-                .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED"));
+                .eq(WorkWorkhour::getStatPeriod, "DAY")
+                .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED")
+                .in(WorkWorkhour::getEmploymentId, empIds));
     }
 
     private long salaryTotalOfStatus(String status) {
@@ -271,7 +278,13 @@ public class StatsServiceImpl implements StatsService {
         return applicationMapper.selectCount(lambdaQuery(Application.class).eq(Application::getStatus, "ACTIVE"));
     }
 
-    private long countByScore(com.baomidou.mybatisplus.core.mapper.BaseMapper<?> any, com.baomidou.mybatisplus.core.conditions.Wrapper<?> wrapper) {
-        return 0; // 低信誉统计占位：信誉分由 reputation 模块维护，这里简化
+    private long countBelowScore(EmployerProfileMapper mapper, double threshold) {
+        return mapper.selectCount(Wrappers.<EmployerProfile>lambdaQuery()
+                .lt(EmployerProfile::getReputationScore, BigDecimal.valueOf(threshold)));
+    }
+
+    private long countBelowScore(StudentProfileMapper mapper, double threshold) {
+        return mapper.selectCount(Wrappers.<StudentProfile>lambdaQuery()
+                .lt(StudentProfile::getReputationScore, BigDecimal.valueOf(threshold)));
     }
 }

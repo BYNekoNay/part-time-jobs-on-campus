@@ -71,6 +71,7 @@ import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import JobCard from '@/components/JobCard.vue'
 import { listCategories, searchJobs, favJob, unfavJob } from '@/api/job'
+import { guardPage } from '@/utils/guard'
 
 const keyword = ref('')
 const categories = ref([])
@@ -298,3 +299,4 @@ onReachBottom(() => {
   color: $info;
 }
 </style>
+

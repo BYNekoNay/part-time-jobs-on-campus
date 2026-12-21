@@ -62,13 +62,13 @@
             <el-radio :label="false">拒绝</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="batchAction === false" label="拒绝原因">
-          <el-input v-model="batchReason" type="textarea" :rows="3" maxlength="200" show-word-limit />
+        <el-form-item v-if="batchAction === false" label="拒绝原因" required>
+          <el-input v-model="batchReason" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="必填，将告知学生" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="batchDialog = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="doBatch">确定</el-button>
+        <el-button type="primary" :loading="submitting" :disabled="batchAction === false && !batchReason.trim()" @click="doBatch">确定</el-button>
       </template>
     </el-dialog>
   </el-card>
@@ -138,6 +138,10 @@ async function doReject() {
 }
 
 async function doBatch() {
+  if (batchAction.value === false && !batchReason.value.trim()) {
+    ElMessage.warning('批量拒绝必须填写拒绝原因')
+    return
+  }
   submitting.value = true
   try {
     await batchReviewApplications({

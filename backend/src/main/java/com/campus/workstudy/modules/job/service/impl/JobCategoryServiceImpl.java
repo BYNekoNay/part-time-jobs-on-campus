@@ -6,6 +6,8 @@ import com.campus.workstudy.common.result.ResultCode;
 import com.campus.workstudy.modules.job.dto.JobCategoryRequest;
 import com.campus.workstudy.modules.job.entity.JobCategory;
 import com.campus.workstudy.modules.job.mapper.JobCategoryMapper;
+import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.service.JobCategoryService;
 import com.campus.workstudy.modules.job.vo.JobCategoryVO;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import java.util.List;
 public class JobCategoryServiceImpl implements JobCategoryService {
 
     private final JobCategoryMapper jobCategoryMapper;
+    private final JobPositionMapper jobPositionMapper;
 
     @Override
     public List<JobCategoryVO> listAll() {
@@ -52,6 +55,10 @@ public class JobCategoryServiceImpl implements JobCategoryService {
         JobCategory category = jobCategoryMapper.selectById(id);
         if (category == null) {
             throw new BizException(ResultCode.NOT_FOUND, "分类不存在");
+        }
+        Long used = jobPositionMapper.selectCount(Wrappers.<JobPosition>lambdaQuery().eq(JobPosition::getCategoryId, id));
+        if (used > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该分类下仍有岗位，无法删除");
         }
         jobCategoryMapper.deleteById(id);
     }

@@ -76,8 +76,6 @@
           <text class="switch-link" @click="toggleMode">已有账号？去登录</text>
         </view>
       </block>
-
-      <text class="demo-tip">演示账号：stu01 / lib01，密码 123456</text>
     </view>
   </view>
 </template>
@@ -151,32 +149,50 @@ async function doLogin() {
 }
 
 async function doRegister() {
-  if (!regForm.username || !regForm.password || !regForm.nickname) {
-    return uni.showToast({ title: '请填写必填项', icon: 'none' })
+  const username = (regForm.username || '').trim()
+  const nickname = (regForm.nickname || '').trim()
+  const phone = (regForm.phone || '').trim()
+  if (!username || !regForm.password || !nickname) {
+    return uni.showToast({ title: '请填写登录名、昵称/单位名称和密码', icon: 'none' })
   }
-  if (regForm.password.length < 6) {
-    return uni.showToast({ title: '密码至少6位', icon: 'none' })
+  if (username.length < 3 || username.length > 50) {
+    return uni.showToast({ title: '登录名长度须为 3-50 位', icon: 'none' })
+  }
+  if (regForm.password.length < 6 || regForm.password.length > 32) {
+    return uni.showToast({ title: '密码长度须为 6-32 位', icon: 'none' })
   }
   if (regForm.password !== regForm.confirm) {
     return uni.showToast({ title: '两次密码不一致', icon: 'none' })
   }
+  if (phone && !/^1[3-9]\d{9}$/.test(phone)) {
+    return uni.showToast({ title: '手机号格式不正确', icon: 'none' })
+  }
+  if (regForm.userType === 'STUDENT' && !(regForm.studentNo || '').trim()) {
+    return uni.showToast({ title: '请填写学号', icon: 'none' })
+  }
   loading.value = true
   try {
+    // 字段与后端 RegisterRequest 对齐：学生用 name，单位用 unitName
     const payload = {
       userType: regForm.userType,
-      username: regForm.username,
+      username,
       password: regForm.password,
-      nickname: regForm.nickname,
-      phone: regForm.phone || null
+      nickname,
+      phone: phone || null
     }
     if (regForm.userType === 'STUDENT') {
-      payload.studentNo = regForm.studentNo
-      payload.college = regForm.college
-      payload.major = regForm.major
+      payload.name = nickname
+      payload.studentNo = (regForm.studentNo || '').trim()
+      payload.college = (regForm.college || '').trim()
+      payload.major = (regForm.major || '').trim()
+    } else {
+      payload.unitName = nickname
+      payload.contactName = nickname
+      payload.contactPhone = phone || null
     }
     await http.post('/auth/register', payload)
     uni.showToast({ title: '注册成功，请登录', icon: 'success' })
-    form.username = regForm.username
+    form.username = username
     form.password = ''
     isRegister.value = false
   } catch (e) {

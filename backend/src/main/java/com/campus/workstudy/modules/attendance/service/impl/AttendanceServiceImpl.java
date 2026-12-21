@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -22,6 +23,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -108,8 +111,15 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (!now.isAfter(attendance.getCheckInTime())) {
             throw new BizException(ResultCode.BAD_REQUEST, "签退时间必须晚于签到时间");
         }
+        // 条件更新，防止并发重复签退
+        int rows = attendanceMapper.update(null, new LambdaUpdateWrapper<WorkAttendance>()
+                .eq(WorkAttendance::getId, attendance.getId())
+                .isNull(WorkAttendance::getCheckOutTime)
+                .set(WorkAttendance::getCheckOutTime, now));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "今日已签退");
+        }
         attendance.setCheckOutTime(now);
-        attendanceMapper.updateById(attendance);
         upsertDayWorkhour(studentId, attendance);
     }
 
@@ -121,10 +131,12 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .eq(WorkWorkhour::getPeriodStart, attendance.getWorkDate())
                 .last("LIMIT 1"));
         if (day != null) {
-            day.setWorkHours(hours);
-            if (!"CONFIRMED".equals(day.getConfirmStatus())) {
-                day.setConfirmStatus(STATUS_PENDING);
+            // 已确认或申诉中的工时不允许被签退覆盖，避免破坏已结算数据
+            if ("CONFIRMED".equals(day.getConfirmStatus()) || "DISPUTING".equals(day.getConfirmStatus())) {
+                return;
             }
+            day.setWorkHours(hours);
+            day.setConfirmStatus(STATUS_PENDING);
             workhourMapper.updateById(day);
             return;
         }
@@ -227,6 +239,25 @@ public class AttendanceServiceImpl implements AttendanceService {
         attendance.setCorrectedBy(userId);
         attendance.setCorrectedTime(LocalDateTime.now());
         attendanceMapper.updateById(attendance);
+        // 联动当日工时：仅对待确认状态的日工时同步，已确认/申诉中不覆盖
+        WorkWorkhour day = workhourMapper.selectOne(Wrappers.<WorkWorkhour>lambdaQuery()
+                .eq(WorkWorkhour::getEmploymentId, attendance.getEmploymentId())
+                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
+                .eq(WorkWorkhour::getPeriodStart, attendance.getWorkDate())
+                .last("LIMIT 1"));
+        if (day != null && STATUS_PENDING.equals(day.getConfirmStatus())) {
+            BigDecimal hours = ("ABSENT".equals(request.getStatus()) || "LEAVE_APPROVED".equals(request.getStatus()))
+                    ? BigDecimal.ZERO
+                    : computeHours(attendance.getCheckInTime(), attendance.getCheckOutTime());
+            workhourMapper.update(null, new LambdaUpdateWrapper<WorkWorkhour>()
+                    .eq(WorkWorkhour::getId, day.getId())
+                    .eq(WorkWorkhour::getConfirmStatus, STATUS_PENDING)
+                    .set(WorkWorkhour::getWorkHours, hours));
+        }
+        messageService.notifyStudent(attendance.getStudentId(), "ATTENDANCE", "考勤记录已修正",
+                "你 " + attendance.getWorkDate() + " 的考勤状态已被单位修正为 " + request.getStatus()
+                        + (StringUtils.hasText(request.getUnitRemark()) ? "（" + request.getUnitRemark() + "）" : ""),
+                attendance.getId());
     }
 
     // ===================== 内部方法 =====================

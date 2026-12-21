@@ -1,7 +1,20 @@
 <script>
+import { guardRoute } from '@/utils/guard'
+
 export default {
   onLaunch() {
     console.log('勤工助学移动端启动')
+    // 全局路由守卫：所有页面跳转统一校验登录态与角色，避免页面漏调 guardPage
+    ;['navigateTo', 'redirectTo', 'reLaunch', 'switchTab'].forEach((method) => {
+      uni.addInterceptor(method, {
+        invoke(args) {
+          if (args && args.url && !guardRoute(args.url)) {
+            return false
+          }
+          return args
+        }
+      })
+    })
   }
 }
 </script>

@@ -1,7 +1,7 @@
 import { isLogin, getUserInfo } from './auth'
 
 // 页面 → 允许访问的角色（缺省为全部已登录角色，与 PC 端 ROLE_PATHS 语义一致）
-const ROLE_PATHS = {
+export const ROLE_PATHS = {
   // 学生端独有
   '/pages/index/index': ['STUDENT'],
   '/pages/jobs/list': ['STUDENT'],
@@ -55,4 +55,11 @@ export function guardPage(path) {
   safeToast('当前账号无权访问该页面')
   go(homeOf(user.userType))
   return false
+}
+
+/** 全局路由拦截使用：未登录或角色不符时阻止本次跳转 */
+export function guardRoute(url) {
+  const path = '/pages/' + String(url || '').split('?')[0].split('/pages/').pop()
+  if (path === '/pages/auth/login') return true
+  return guardPage(path)
 }

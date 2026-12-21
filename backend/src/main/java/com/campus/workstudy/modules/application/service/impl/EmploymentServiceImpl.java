@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.application.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -14,10 +15,13 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,14 +31,19 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EmploymentServiceImpl implements EmploymentService {
 
-    private static final String ROLE_ADMIN = "ADMIN";
     private static final String ROLE_EMPLOYER = "EMPLOYER";
     private static final String ROLE_STUDENT = "STUDENT";
+
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String STATUS_EXIT_PENDING = "EXIT_PENDING";
+    private static final String STATUS_EXITED = "EXITED";
+    private static final String STATUS_COMPLETED = "COMPLETED";
 
     private final EmploymentMapper employmentMapper;
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     public Page<EmploymentVO> page(Long userId, String userType, String status, Long page, Long size) {
@@ -64,6 +73,96 @@ public class EmploymentServiceImpl implements EmploymentService {
             throw new BizException(ResultCode.FORBIDDEN, "无权查看", 403);
         }
         return toVO(employment, jobMapOf(List.of(employment)), Map.of(), Map.of());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void requestExit(Long userId, Long employmentId) {
+        Long studentId = resolveStudentId(userId);
+        Employment employment = requireOwned(employmentId);
+        if (!employment.getStudentId().equals(studentId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        int rows = employmentMapper.update(null, new LambdaUpdateWrapper<Employment>()
+                .eq(Employment::getId, employmentId)
+                .eq(Employment::getStatus, STATUS_ACTIVE)
+                .set(Employment::getStatus, STATUS_EXIT_PENDING));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅生效中的雇佣可申请退出");
+        }
+        messageService.notifyEmployer(employment.getEmployerId(), "EMPLOYMENT",
+                "学生申请退出雇佣", "有学生申请退出《" + jobNameOf(employment.getJobId()) + "》，请及时审批。", employmentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void auditExit(Long userId, Long employmentId, boolean approved) {
+        Long employerId = resolveEmployerId(userId);
+        Employment employment = requireOwned(employmentId);
+        if (!employment.getEmployerId().equals(employerId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        LambdaUpdateWrapper<Employment> update = new LambdaUpdateWrapper<Employment>()
+                .eq(Employment::getId, employmentId)
+                .eq(Employment::getStatus, STATUS_EXIT_PENDING)
+                .set(Employment::getStatus, approved ? STATUS_EXITED : STATUS_ACTIVE);
+        if (approved) {
+            update.set(Employment::getEndTime, LocalDateTime.now());
+        }
+        int rows = employmentMapper.update(null, update);
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "当前雇佣状态不允许审批退出");
+        }
+        if (approved) {
+            releaseSlot(employment.getJobId());
+        }
+        messageService.notifyStudent(employment.getStudentId(), "EMPLOYMENT",
+                approved ? "退出申请已通过" : "退出申请被拒绝",
+                approved ? "你的退出申请已通过，雇佣关系已终止。" : "你的退出申请被拒绝，雇佣关系保持生效。", employmentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void terminate(Long userId, Long employmentId) {
+        Long employerId = resolveEmployerId(userId);
+        Employment employment = requireOwned(employmentId);
+        if (!employment.getEmployerId().equals(employerId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
+        }
+        int rows = employmentMapper.update(null, new LambdaUpdateWrapper<Employment>()
+                .eq(Employment::getId, employmentId)
+                .in(Employment::getStatus, STATUS_ACTIVE, STATUS_EXIT_PENDING)
+                .set(Employment::getStatus, STATUS_COMPLETED)
+                .set(Employment::getEndTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "当前雇佣状态不允许结束");
+        }
+        releaseSlot(employment.getJobId());
+        messageService.notifyStudent(employment.getStudentId(), "EMPLOYMENT",
+                "雇佣已结束", "单位已结束《" + jobNameOf(employment.getJobId()) + "》的雇佣关系。", employmentId);
+    }
+
+    private void releaseSlot(Long jobId) {
+        if (jobId == null) {
+            return;
+        }
+        jobPositionMapper.update(null, Wrappers.<JobPosition>lambdaUpdate()
+                .setSql("hired_count = hired_count - 1")
+                .eq(JobPosition::getId, jobId)
+                .apply("hired_count > 0"));
+    }
+
+    private Employment requireOwned(Long employmentId) {
+        Employment employment = employmentMapper.selectById(employmentId);
+        if (employment == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "雇佣记录不存在");
+        }
+        return employment;
+    }
+
+    private String jobNameOf(Long jobId) {
+        JobPosition job = jobId == null ? null : jobPositionMapper.selectById(jobId);
+        return job == null ? "岗位" : job.getJobName();
     }
 
     private List<EmploymentVO> toVOList(List<Employment> employments) {

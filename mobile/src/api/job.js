@@ -8,4 +8,5 @@ export const getJob = (id) => http.get(`/jobs/${id}`)
 
 export const favJob = (data) => http.post('/jobs/favorites', data)
 
-export const unfavJob = (id) => http.del(`/jobs/favorites/${id}`)
+export const unfavJob = (jobId) => http.del(`/jobs/favorites/job/${jobId}`)
+

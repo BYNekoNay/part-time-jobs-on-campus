@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" font-family="'Microsoft YaHei','SimHei',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2b6cb0"/>
+    </marker>
+  </defs>
+
+  <!-- 客户端层 -->
+  <rect x="30" y="30" width="940" height="130" rx="8" fill="#eef4fb" stroke="#2b6cb0" stroke-width="1.5"/>
+  <text x="50" y="58" font-size="15" font-weight="bold" fill="#1a365d">客户端（表现层）</text>
+  <rect x="60" y="72" width="260" height="70" rx="6" fill="#ffffff" stroke="#2b6cb0"/>
+  <text x="190" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a365d">Web 端（Vue 3 + Element Plus）</text>
+  <text x="190" y="120" text-anchor="middle" font-size="12" fill="#475569">学生端 / 雇佣单位端 / 管理员端</text>
+  <rect x="370" y="72" width="260" height="70" rx="6" fill="#ffffff" stroke="#2b6cb0"/>
+  <text x="500" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a365d">移动端 H5（uni-app + Vue 3）</text>
+  <text x="500" y="120" text-anchor="middle" font-size="12" fill="#475569">学生端完整功能 + 单位端核心功能</text>
+  <rect x="680" y="72" width="260" height="70" rx="6" fill="#ffffff" stroke="#2b6cb0"/>
+  <text x="810" y="98" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a365d">管理后台（Vue 3 + ECharts）</text>
+  <text x="810" y="120" text-anchor="middle" font-size="12" fill="#475569">系统管理 / 数据统计分析</text>
+
+  <!-- 接入层 -->
+  <rect x="30" y="210" width="940" height="70" rx="8" fill="#fef6e7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="50" y="238" font-size="15" font-weight="bold" fill="#92400e">接入层</text>
+  <rect x="350" y="228" width="300" height="40" rx="6" fill="#ffffff" stroke="#d97706"/>
+  <text x="500" y="253" text-anchor="middle" font-size="13" font-weight="bold" fill="#92400e">Nginx（静态资源 + 反向代理 /api/v1）</text>
+
+  <!-- 应用层 -->
+  <rect x="30" y="330" width="940" height="180" rx="8" fill="#eefbf3" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="50" y="358" font-size="15" font-weight="bold" fill="#14532d">应用层（Spring Boot 3 单体服务）</text>
+  <rect x="60" y="372" width="280" height="120" rx="6" fill="#ffffff" stroke="#16a34a"/>
+  <text x="200" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#14532d">接口层（RESTful API）</text>
+  <text x="200" y="418" text-anchor="middle" font-size="12" fill="#475569">Controller 统一响应 / 全局异常处理</text>
+  <text x="200" y="440" text-anchor="middle" font-size="12" fill="#475569">knife4j 在线接口文档</text>
+  <rect x="360" y="372" width="290" height="120" rx="6" fill="#ffffff" stroke="#16a34a"/>
+  <text x="505" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#14532d">业务层（Service）</text>
+  <text x="505" y="418" text-anchor="middle" font-size="12" fill="#475569">岗位 / 报名 / 雇佣 / 考勤工时 / 工资</text>
+  <text x="505" y="440" text-anchor="middle" font-size="12" fill="#475569">保证金 / 信誉仲裁 / 纠纷 / 通知 / 统计</text>
+  <text x="505" y="462" text-anchor="middle" font-size="12" fill="#475569">状态机 / 事务管理 / 数据权限</text>
+  <rect x="670" y="372" width="280" height="120" rx="6" fill="#ffffff" stroke="#16a34a"/>
+  <text x="810" y="396" text-anchor="middle" font-size="13" font-weight="bold" fill="#14532d">数据访问层（MyBatis-Plus）</text>
+  <text x="810" y="418" text-anchor="middle" font-size="12" fill="#475569">Mapper 接口 / 分页插件</text>
+  <text x="810" y="440" text-anchor="middle" font-size="12" fill="#475569">逻辑删除 / 乐观锁 / 拦截器</text>
+
+  <!-- 横切安全 -->
+  <rect x="60" y="500" width="890" height="0" rx="0" fill="none" stroke="none"/>
+  <rect x="60" y="452" width="890" height="46" rx="6" fill="#fdf2f2" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="505" y="475" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#991b1b">安全与基础设施：Spring Security + JWT 双令牌（access 30min + refresh 7d/Redis）｜ RBAC 角色权限 ｜ 操作留痕 ｜ 定时任务</text>
+
+  <!-- 数据层 -->
+  <rect x="30" y="560" width="940" height="60" rx="8" fill="#f3f1fb" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="50" y="588" font-size="15" font-weight="bold" fill="#4c1d95">数据层</text>
+  <rect x="200" y="572" width="280" height="36" rx="6" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="340" y="595" text-anchor="middle" font-size="13" font-weight="bold" fill="#4c1d95">MySQL 8.0（utf8mb4，36 张表）</text>
+  <rect x="520" y="572" width="280" height="36" rx="6" fill="#ffffff" stroke="#7c3aed"/>
+  <text x="660" y="595" text-anchor="middle" font-size="13" font-weight="bold" fill="#4c1d95">Redis 7.2（refresh token / 配置缓存）</text>
+
+  <!-- 连接线 -->
+  <line x1="500" y1="160" x2="500" y2="206" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="500" y1="280" x2="500" y2="326" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="200" y1="492" x2="200" y2="560" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="660" y1="492" x2="660" y2="560" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>

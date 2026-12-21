@@ -28,6 +28,10 @@ public class DepositRecord {
 
     private BigDecimal balance;
 
+    private BigDecimal availableBalance;
+
+    private BigDecimal frozenBalance;
+
     private String relateBiz;
 
     private Long operatorId;
@@ -49,3 +53,4 @@ public class DepositRecord {
     @TableLogic
     private Integer deleted;
 }
+

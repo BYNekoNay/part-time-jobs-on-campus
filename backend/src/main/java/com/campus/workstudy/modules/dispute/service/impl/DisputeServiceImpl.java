@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.dispute.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -65,6 +66,12 @@ public class DisputeServiceImpl implements DisputeService {
             throw new BizException(ResultCode.FORBIDDEN, "无权限发起纠纷", 403);
         }
 
+        if (request.getEmploymentId() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "纠纷必须关联雇佣记录");
+        }
+        if (StringUtils.hasText(request.getDisputeType())) {
+            // placeholder, validate below
+        }
         if (request.getEmploymentId() != null) {
             Employment employment = employmentMapper.selectById(request.getEmploymentId());
             if (employment == null) {
@@ -115,16 +122,27 @@ public class DisputeServiceImpl implements DisputeService {
         if (!"PENDING".equals(dispute.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待受理纠纷可受理");
         }
-        WorkDispute update = new WorkDispute();
-        update.setId(dispute.getId());
-        update.setStatus("PROCESSING");
-        if (Boolean.TRUE.equals(request.getFreezeDeposit())) {
-            update.setDepositFrozen(true);
-            freezeDeposit(dispute, true);
-        } else {
-            update.setDepositFrozen(false);
+        boolean freeze = Boolean.TRUE.equals(request.getFreezeDeposit());
+        BigDecimal freezeAmount = BigDecimal.ZERO;
+        if (freeze) {
+            if (request.getFreezeAmount() == null || request.getFreezeAmount().signum() <= 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "冻结保证金时必须填写大于 0 的冻结金额");
+            }
+            freezeAmount = request.getFreezeAmount();
         }
-        disputeMapper.updateById(update);
+        // 条件更新，防止重复受理
+        int rows = disputeMapper.update(null, new LambdaUpdateWrapper<WorkDispute>()
+                .eq(WorkDispute::getId, dispute.getId())
+                .eq(WorkDispute::getStatus, "PENDING")
+                .set(WorkDispute::getStatus, "PROCESSING")
+                .set(WorkDispute::getDepositFrozen, freeze)
+                .set(WorkDispute::getFrozenAmount, freezeAmount));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "纠纷状态已变化，请刷新后重试");
+        }
+        if (freeze) {
+            freezeDeposit(dispute, freezeAmount);
+        }
         notifyParties(dispute, "纠纷已受理", "你发起的纠纷已被受理，正在处理中。");
     }
 
@@ -132,27 +150,46 @@ public class DisputeServiceImpl implements DisputeService {
     @Transactional(rollbackFor = Exception.class)
     public void resolve(Long userId, Long disputeId, DisputeResolveRequest request) {
         WorkDispute dispute = requireDispute(disputeId);
-        if (!"PROCESSING".equals(dispute.getStatus()) && !"PENDING".equals(dispute.getStatus())) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "非待处理纠纷不可调解完成");
+        if (!"PROCESSING".equals(dispute.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅处理中的纠纷可调解结案");
         }
-        WorkDispute update = new WorkDispute();
-        update.setId(dispute.getId());
-        update.setStatus("RESOLVED");
-        update.setMediationRecord(request.getMediationRecord());
-        update.setResolution(request.getResolution());
-        update.setCertId(request.getCertId());
-        disputeMapper.updateById(update);
+        if (!"DEDUCT".equals(request.getResolution()) && !"UNFREEZE".equals(request.getResolution())
+                && !"REFUND".equals(request.getResolution()) && !"NORMAL".equals(request.getResolution())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "不支持的纠纷处理结论: " + request.getResolution());
+        }
+        int rows = disputeMapper.update(null, new LambdaUpdateWrapper<WorkDispute>()
+                .eq(WorkDispute::getId, dispute.getId())
+                .eq(WorkDispute::getStatus, "PROCESSING")
+                .set(WorkDispute::getStatus, "RESOLVED")
+                .set(WorkDispute::getMediationRecord, request.getMediationRecord())
+                .set(WorkDispute::getResolution, request.getResolution())
+                .set(WorkDispute::getCertId, request.getCertId()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "纠纷状态已变化，请刷新后重试");
+        }
 
-        // 保证金处理：冻结中按结论解冻或扣款
+        // 保证金处理：冻结中按结论扣款/解冻，解冻金额 = 冻结金额 - 扣款金额
         if (Boolean.TRUE.equals(dispute.getDepositFrozen())) {
-            if ("DEDUCT".equals(request.getResolution())) {
-                if (request.getRefundAmount() != null && request.getRefundAmount().signum() > 0) {
-                    depositService.adjust(userId, employerOf(dispute), "DEDUCT",
-                            request.getRefundAmount().negate(), "DISPUTE_" + dispute.getId(), "纠纷扣款");
+            Long employerId = employerOf(dispute);
+            BigDecimal frozenAmount = dispute.getFrozenAmount() == null ? BigDecimal.ZERO : dispute.getFrozenAmount();
+            if (employerId != null && frozenAmount.signum() > 0) {
+                BigDecimal deduct = BigDecimal.ZERO;
+                if ("DEDUCT".equals(request.getResolution())) {
+                    deduct = request.getDeductAmount() != null ? request.getDeductAmount() : request.getRefundAmount();
+                    if (deduct == null || deduct.signum() <= 0) {
+                        throw new BizException(ResultCode.BAD_REQUEST, "扣款结论必须填写大于 0 的扣款金额");
+                    }
+                    if (deduct.compareTo(frozenAmount) > 0) {
+                        throw new BizException(ResultCode.BAD_REQUEST, "扣款金额不能超过冻结金额 " + frozenAmount);
+                    }
+                    depositService.adjust(userId, employerId, "DEDUCTED", deduct,
+                            "DISPUTE_" + dispute.getId() + "_DEDUCT", "纠纷扣款");
                 }
-            } else {
-                depositService.adjust(userId, employerOf(dispute), "UNFROZEN",
-                        BigDecimal.ZERO, "DISPUTE_" + dispute.getId(), "纠纷解决解冻");
+                BigDecimal release = frozenAmount.subtract(deduct);
+                if (release.signum() > 0) {
+                    depositService.adjust(userId, employerId, "UNFROZEN", release,
+                            "DISPUTE_" + dispute.getId() + "_RELEASE", "纠纷结案解冻");
+                }
             }
         }
         notifyParties(dispute, "纠纷已解决",
@@ -250,15 +287,13 @@ public class DisputeServiceImpl implements DisputeService {
         }
     }
 
-    private void freezeDeposit(WorkDispute dispute, boolean freeze) {
+    private void freezeDeposit(WorkDispute dispute, BigDecimal amount) {
         Long employerId = employerOf(dispute);
         if (employerId == null) {
-            return;
+            throw new BizException(ResultCode.BAD_REQUEST, "纠纷未关联雇佣，无法冻结保证金");
         }
-        if (freeze) {
-            depositService.adjust(dispute.getCreateBy(), employerId, "FROZEN",
-                    BigDecimal.ZERO, "DISPUTE_" + dispute.getId(), "纠纷受理冻结保证金");
-        }
+        depositService.adjust(dispute.getCreateBy(), employerId, "FROZEN",
+                amount, "DISPUTE_" + dispute.getId() + "_FREEZE", "纠纷受理冻结保证金");
     }
 
     private List<DisputeVO> toVOList(List<WorkDispute> disputes) {

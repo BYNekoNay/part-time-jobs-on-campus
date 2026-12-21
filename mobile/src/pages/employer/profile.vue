@@ -106,6 +106,7 @@ import { onShow } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
 import { getProfile, changePassword, logout } from '@/api/auth'
 import { getUserInfo, clearAuth } from '@/utils/auth'
+import { guardPage } from '@/utils/guard'
 
 const profile = ref({})
 const pwdVisible = ref(false)
@@ -318,3 +319,4 @@ onShow(() => {
 .submit-btn.disabled { opacity: 0.6; }
 .submit-btn-text { font-size: 30rpx; color: #fff; letter-spacing: 4rpx; }
 </style>
+

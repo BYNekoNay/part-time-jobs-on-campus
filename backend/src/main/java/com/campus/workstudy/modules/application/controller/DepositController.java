@@ -36,6 +36,7 @@ public class DepositController {
     private final EmployerProfileMapper employerProfileMapper;
 
     @Operation(summary = "保证金流水")
+    @RequireRole({"ADMIN", "EMPLOYER"})
     @GetMapping("/records")
     public Result<Page<DepositRecord>> records(@RequestParam(required = false) String recordType,
                                                @RequestParam(defaultValue = "1") Long page,
@@ -47,11 +48,22 @@ public class DepositController {
         return Result.ok(depositService.pageRecords(employerId, recordType, page, size));
     }
 
-    @Operation(summary = "单位保证金余额")
+    @Operation(summary = "单位保证金账户（可用/冻结）")
     @RequireRole({"EMPLOYER"})
     @GetMapping("/balance")
-    public Result<BigDecimal> balance() {
-        return Result.ok(depositService.balanceOf(resolveEmployerId()));
+    public Result<java.util.Map<String, BigDecimal>> balance() {
+        Long employerId = resolveEmployerId();
+        return Result.ok(java.util.Map.of(
+                "available", depositService.balanceOf(employerId),
+                "frozen", depositService.frozenOf(employerId)));
+    }
+
+    @Operation(summary = "管理员为单位充值保证金")
+    @RequireRole({"ADMIN"})
+    @PostMapping("/recharge")
+    public Result<Void> recharge(@Valid @RequestBody DepositAdjustRequest request) {
+        depositService.recharge(UserContext.userId(), request.getEmployerId(), request.getAmount(), request.getRemark());
+        return Result.ok();
     }
 
     @Operation(summary = "冻结保证金")

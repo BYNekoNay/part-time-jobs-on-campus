@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 820" font-family="'Microsoft YaHei','SimHei',sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+    </marker>
+  </defs>
+  <g font-size="12.5" fill="#1e293b" text-anchor="middle">
+    <ellipse cx="310" cy="26" rx="22" ry="12" fill="#1a365d"/><text x="310" y="31" font-size="11" fill="#ffffff">开始</text>
+    <line x1="310" y1="38" x2="310" y2="64" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="68" width="400" height="42" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="310" y="94">学生 / 单位提交劳动纠纷申请（附证明材料）</text>
+    <line x1="310" y1="110" x2="310" y2="136" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="140" width="400" height="42" rx="8" fill="#fef6e7" stroke="#d97706"/><text x="310" y="166">管理员受理，按需冻结关联岗位保证金</text>
+    <line x1="310" y1="182" x2="310" y2="208" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="212" width="400" height="42" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="310" y="238">双方提交说明与证据（单位可补充材料）</text>
+    <line x1="310" y1="254" x2="310" y2="280" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="284" width="400" height="42" rx="8" fill="#fef6e7" stroke="#d97706"/><text x="310" y="310">管理员调解，记录调解过程与结果</text>
+    <line x1="310" y1="326" x2="310" y2="354" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <polygon points="310,358 400,398 310,438 220,398" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <text x="310" y="396" font-size="12" fill="#92400e">处理结论类型？</text>
+    <line x1="310" y1="438" x2="310" y2="468" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="472" width="400" height="42" rx="8" fill="#eefbf3" stroke="#16a34a"/><text x="310" y="498">按结论处置保证金（扣除 / 解冻 / 退还）</text>
+    <line x1="310" y1="514" x2="310" y2="540" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="544" width="400" height="42" rx="8" fill="#eefbf3" stroke="#16a34a"/><text x="310" y="570">生成调解处理凭证，状态=已解决</text>
+    <line x1="310" y1="586" x2="310" y2="614" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="110" y="618" width="400" height="42" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="310" y="644">双方可查看处理结果，通知推送</text>
+    <line x1="310" y1="660" x2="310" y2="688" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <ellipse cx="310" cy="698" rx="22" ry="12" fill="#16a34a"/><text x="310" y="703" font-size="11" fill="#ffffff">结束</text>
+
+    <!-- 保证金处置分支说明 -->
+    <line x1="400" y1="398" x2="500" y2="398" stroke="#7c3aed" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <text x="448" y="388" font-size="11" fill="#7c3aed">处置</text>
+    <line x1="500" y1="398" x2="500" y2="760" stroke="#7c3aed" stroke-width="1.3" marker-end="url(#arrow)"/>
+    <rect x="30" y="760" width="570" height="48" rx="8" fill="#f3f1fb" stroke="#7c3aed"/>
+    <text x="310" y="780" font-size="12" fill="#4c1d95">处置类型：DEDUCT 扣除（赔付）｜ REFUND 退还 ｜ UNFROZEN 解冻</text>
+    <text x="310" y="798" font-size="11.5" fill="#4c1d95">每笔处置均写入保证金流水（record_type + 关联纠纷 id），全程留痕</text>
+  </g>
+</svg>
