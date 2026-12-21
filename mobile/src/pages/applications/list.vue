@@ -73,6 +73,7 @@ import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getApplications, cancelApplication, confirmApplication } from '@/api/application'
 import { appStatus, fmtMoney, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const statusTabs = [
   { label: '全部', value: '' },
@@ -104,6 +105,7 @@ const statusClass = (s) => {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/applications/list')) return
   refresh()
 })
 

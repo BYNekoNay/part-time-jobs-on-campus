@@ -1,5 +1,6 @@
 # M1 job closed-loop smoke script (ASCII only)
 $ErrorActionPreference = 'Stop'
+if (-not $env:SMOKE_PASSWORD) { throw 'SMOKE_PASSWORD 未设置：请通过环境变量传入测试账号密码' }
 $base = 'http://localhost:8080/api/v1'
 
 function Invoke-Json($method, $path, $token, $body) {
@@ -23,13 +24,13 @@ function Login($user, $pass) {
 
 Write-Host "== 1. login =="
 $emp = Login 'corp01' 'password'
-if (-not $emp) { $emp = Login 'corp01' '123456' }
+if (-not $emp) { $emp = Login 'corp01' $env:SMOKE_PASSWORD }
 Write-Host "  corp01 token ok: $($emp.Length -gt 20)"
 $stu = Login 'stu01' 'password'
-if (-not $stu) { $stu = Login 'stu01' '123456' }
+if (-not $stu) { $stu = Login 'stu01' $env:SMOKE_PASSWORD }
 Write-Host "  stu01 token ok: $($stu.Length -gt 20)"
 $admin = Login 'admin' 'password'
-if (-not $admin) { $admin = Login 'admin' '123456' }
+if (-not $admin) { $admin = Login 'admin' $env:SMOKE_PASSWORD }
 Write-Host "  admin token ok: $($admin.Length -gt 20)"
 
 Write-Host "== 2. employer publish job (pay deposit) =="
@@ -87,8 +88,8 @@ $jobAfter = Invoke-Json 'Get' "/jobs/$jobId" $stu $null
 Write-Host "  hiredCount after confirm: $($jobAfter.data.hiredCount)"
 
 Write-Host "== 9. over-recruit guard =="
-$stu2 = Login 'stu02' 'password'; if (-not $stu2) { $stu2 = Login 'stu02' '123456' }
-$stu3 = Login 'stu03' 'password'; if (-not $stu3) { $stu3 = Login 'stu03' '123456' }
+$stu2 = Login 'stu02' 'password'; if (-not $stu2) { $stu2 = Login 'stu02' $env:SMOKE_PASSWORD }
+$stu3 = Login 'stu03' 'password'; if (-not $stu3) { $stu3 = Login 'stu03' $env:SMOKE_PASSWORD }
 $a2 = Invoke-Json 'Post' '/applications' $stu2 @{ jobId = $jobId; applyReason = 'second' }
 $a3 = Invoke-Json 'Post' '/applications' $stu3 @{ jobId = $jobId; applyReason = 'third' }
 $app2 = $a2.data; $app3 = $a3.data

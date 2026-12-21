@@ -107,6 +107,7 @@ import { onShow } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { queryWorkhours, appealWorkhour, getWorkhourAppeals } from '@/api/workhour'
 import { whStatus, appealStatus, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const periodOptions = [
   { value: 'DAY', label: '日' },
@@ -186,6 +187,7 @@ async function submitAppeal() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/workhours/query')) return
   load(true)
   loadAppeals()
 })

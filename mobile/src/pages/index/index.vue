@@ -61,6 +61,7 @@ import { getUserInfo } from '@/utils/auth'
 import { searchJobs } from '@/api/job'
 import { getNotices } from '@/api/notice'
 import { fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const nickname = computed(() => (getUserInfo() || {}).nickname || '同学')
 
@@ -111,6 +112,7 @@ async function loadJobs() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/index/index')) return
   loadJobs()
   loadNotices()
 })
@@ -253,3 +255,4 @@ onShow(() => {
   font-size: 26rpx;
 }
 </style>
+

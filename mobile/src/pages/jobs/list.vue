@@ -66,11 +66,12 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { onLoad, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import JobCard from '@/components/JobCard.vue'
 import { listCategories, searchJobs, favJob, unfavJob } from '@/api/job'
+import { guardPage } from '@/utils/guard'
 
 const keyword = ref('')
 const categories = ref([])
@@ -94,6 +95,10 @@ const settleOptions = [
 onLoad(() => {
   loadCategories()
   refresh()
+})
+
+onShow(() => {
+  if (!guardPage('/pages/jobs/list')) return
 })
 
 function loadCategories() {
@@ -294,3 +299,4 @@ onReachBottom(() => {
   color: $info;
 }
 </style>
+

@@ -27,7 +27,8 @@ const ROLE_PATHS = {
   '/dispute': ['STUDENT', 'EMPLOYER'],
   '/notices': ['STUDENT', 'EMPLOYER'],
   '/messages': ['STUDENT', 'EMPLOYER'],
-  '/admin-notices': ['ADMIN']
+  '/admin-notices': ['ADMIN'],
+  '/admin-deposit': ['ADMIN']
 }
 
 function allowedRoles(path) {
@@ -204,7 +205,13 @@ const routes = [
         name: 'Messages',
         component: () => import('@/views/notice/MessageCenterView.vue'),
         meta: { title: '消息中心' }
+      },      {
+        path: 'admin-deposit',
+        name: 'AdminDeposit',
+        component: () => import('@/views/admin/AdminDepositView.vue'),
+        meta: { title: '保证金管理' }
       },
+
       {
         path: 'admin-notices',
         name: 'AdminNotices',
@@ -239,3 +246,5 @@ router.beforeEach((to) => {
 })
 
 export default router
+
+

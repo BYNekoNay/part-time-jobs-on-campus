@@ -5,17 +5,32 @@ Wants=mysql.service redis-server.service
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
+User=workstudy
+Group=workstudy
 WorkingDirectory=/opt/workstudy/backend
+# 敏感配置（DB_URL/DB_USERNAME/DB_PASSWORD/REDIS_*/JWT_SECRET/CORS_ALLOWED_ORIGINS）统一放在 root:workstudy 0640 的环境文件中，禁止写入仓库或 unit
+EnvironmentFile=/etc/workstudy/workstudy.env
 Environment=SPRING_PROFILES_ACTIVE=prod
-Environment=DB_USERNAME=work_app
-Environment=DB_PASSWORD=WkStudy2026
-Environment=JWT_SECRET=work-study-campus-jwt-secret-key-2026-09-09-must-be-long-enough-32b
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/workstudy/backend/work-study-server-0.1.0-SNAPSHOT.jar
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/workstudy/backend/work-study-server.jar
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
+
+# 安全加固
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+ReadWritePaths=/var/log/workstudy
+UMask=0027
+
 StandardOutput=append:/var/log/workstudy/app.log
 StandardError=append:/var/log/workstudy/app.err.log
 

@@ -26,6 +26,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     private static final String PERM_CACHE_PREFIX = "auth:perms:";
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenVersionStore tokenVersionStore;
     private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
@@ -53,6 +54,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         Long userId = Long.valueOf(claims.getSubject());
+        if (jwtTokenProvider.tokenVersion(claims) != tokenVersionStore.current(userId)) {
+            throw new BizException(ResultCode.TOKEN_INVALID, "登录状态已失效，请重新登录", 401);
+        }
         String userType = claims.get("userType", String.class);
         String username = claims.get("username", String.class);
         UserContext.set(new UserContext.LoginUser(userId, userType, username));

@@ -17,4 +17,6 @@ public class DisputeResolveRequest {
     private Long certId;
 
     private BigDecimal refundAmount;
+
+    private BigDecimal deductAmount;
 }

@@ -15,7 +15,7 @@ npm run dev:h5
 - 开发地址：<http://localhost:5176/m/>
 - 接口代理：`/api` → `http://127.0.0.1:8080`（需先启动后端）
 
-## 演示账号（密码均为 123456）
+## 演示账号（密码均为 <测试密码>）
 
 | 角色 | 账号 | 说明 |
 |---|---|---|
@@ -53,3 +53,4 @@ src/
                         # attendance/ leave/ workhours/ salary/ reputation/
                         # dispute/ message/ notice/ profile/ employer/
 ```
+

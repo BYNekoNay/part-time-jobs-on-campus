@@ -98,6 +98,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { getLeaves, createLeave } from '@/api/leave'
 import { getEmployments } from '@/api/employment'
 import { leaveStatus, leaveTypeLabel, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const list = ref([])
 const loading = ref(false)
@@ -161,12 +162,12 @@ function onEndColumn(e) {
 function onStartChange(e) {
   const [di, ti] = e.detail.value
   const d = dateRange.value[di]
-  form.startTime = `${d}T${timeRange[ti]}:00`
+  form.startTime = `${d} ${timeRange[ti]}:00`
 }
 function onEndChange(e) {
   const [di, ti] = e.detail.value
   const d = dateRange.value[di]
-  form.endTime = `${d}T${timeRange[ti]}:00`
+  form.endTime = `${d} ${timeRange[ti]}:00`
 }
 
 const employmentText = computed(() => {
@@ -246,6 +247,7 @@ async function submitApply() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/leave/list')) return
   page.value = 1
   load()
 })

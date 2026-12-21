@@ -99,6 +99,7 @@ import { onShow } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
 import { getEmployerStats } from '@/api/stats'
 import { getUserInfo } from '@/utils/auth'
+import { guardPage } from '@/utils/guard'
 
 const stats = ref({})
 const unitName = ref('')
@@ -110,6 +111,7 @@ function go(url) {
 const fmt = (v) => (v == null ? '0.00' : Number(v).toFixed(2))
 
 onShow(() => {
+  if (!guardPage('/pages/employer/index')) return
   unitName.value = getUserInfo()?.nickname || ''
   getEmployerStats()
     .then((res) => { stats.value = res.data || {} })
@@ -206,3 +208,4 @@ onShow(() => {
 .data-value { font-size: 26rpx; color: $ink; font-weight: 500; font-variant-numeric: tabular-nums; }
 .data-value.hl { color: $primary-deep; font-weight: 700; }
 </style>
+

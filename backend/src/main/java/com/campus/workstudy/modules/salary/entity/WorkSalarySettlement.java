@@ -31,6 +31,8 @@ public class WorkSalarySettlement {
 
     private BigDecimal workHours;
 
+    private Integer shiftCount;
+
     private BigDecimal unitPrice;
 
     private BigDecimal grossAmount;
@@ -43,7 +45,7 @@ public class WorkSalarySettlement {
 
     private String status;
 
-    private String voucherId;
+    private Long voucherId;
 
     private String confirmStatus;
 

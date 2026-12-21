@@ -15,7 +15,7 @@
 | 前端 | Vite 构建产物部署于 `/opt/workstudy/web`（nginx 托管） |
 | 数据库 | MySQL `work_study`（用户 `work_app`） |
 | API 前缀 | `/api/v1`，Bearer Token 鉴权，成功码 `code=0` |
-| 演示账号 | admin / stu01 / stu02 / stu03 / lib01 / lab01 / corp01 / office01，密码统一 `123456` |
+| 演示账号 | admin / stu01 / stu02 / stu03 / lib01 / lab01 / corp01 / office01，密码统一 `<测试密码>` |
 | 代码仓库 | Gitee `lbytuuue/part-time-jobs-on-campus`，修复提交 `d487d0a` |
 
 ---
@@ -188,7 +188,7 @@ UPDATE work_deposit_record SET balance=348.50 WHERE id=6 AND employer_id=1;
 - 后端 `PUT /api/v1/auth/password` 接口早已存在（`ChangePasswordRequest{oldPassword,newPassword}`），仅缺前端；
 - 新增 `web/src/views/auth/ChangePasswordView.vue`（原密码/新密码/确认校验，成功后登出重新登录）；
 - 路由 `/password` + 顶栏下拉"修改密码"跳转；
-- **实测通过**：123456→abcd1234 成功 → 新密码可登录 → 旧密码登录失败(10003) → 错误原密码修改被拦截(10000"原密码不正确") → 已还原 123456。
+- **实测通过**：<测试密码>→abcd1234 成功 → 新密码可登录 → 旧密码登录失败(10003) → 错误原密码修改被拦截(10000"原密码不正确") → 已还原 <测试密码>。
 
 ### 新缺陷修复：仲裁通过后信誉分回滚值为 0（真实 bug）
 
@@ -251,7 +251,7 @@ UPDATE work_deposit_record SET balance=348.50 WHERE id=6 AND employer_id=1;
 # 登录拿 token
 curl -s -X POST http://101.35.239.218/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"stu01","password":"123456"}'
+  -d '{"username":"stu01","password":"<测试密码>"}'
 # 返回 data.accessToken；后续请求头 Authorization: Bearer <token>
 
 # 常用接口
@@ -275,3 +275,4 @@ GET  /api/v1/auth/profile                 # 当前用户资料（含单位 profi
 ---
 
 *文档生成时间：2026-09-09；生成依据：线上测试报告 + 生产实测证据。*
+

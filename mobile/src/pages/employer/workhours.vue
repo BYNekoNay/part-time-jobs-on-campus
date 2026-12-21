@@ -93,6 +93,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { queryWorkhours, confirmWorkhour } from '@/api/workhour'
 import { getLeaves, auditLeave } from '@/api/leave'
 import { whStatus, leaveStatus, leaveTypeLabel, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const periodOptions = [
   { value: 'WEEK', label: '周' },
@@ -193,6 +194,7 @@ async function doAudit(row, approved) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/employer/workhours')) return
   loadWh(true)
   loadLv(true)
 })

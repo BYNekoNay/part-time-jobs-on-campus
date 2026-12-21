@@ -47,6 +47,7 @@ import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getEmployments } from '@/api/employment'
 import { empStatus, settleLabel, fmtMoney, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const list = ref([])
 const loading = ref(false)
@@ -67,6 +68,7 @@ const statusClass = (s) => {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/employments/list')) return
   refresh()
 })
 

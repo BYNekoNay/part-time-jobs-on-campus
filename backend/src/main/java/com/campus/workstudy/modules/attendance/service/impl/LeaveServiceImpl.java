@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -20,6 +21,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +49,7 @@ public class LeaveServiceImpl implements LeaveService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -57,6 +60,18 @@ public class LeaveServiceImpl implements LeaveService {
         }
         if (!request.getEndTime().isAfter(request.getStartTime())) {
             throw new BizException(ResultCode.BAD_REQUEST, "请假结束时间必须晚于开始时间");
+        }
+        if (java.time.temporal.ChronoUnit.DAYS.between(request.getStartTime().toLocalDate(),
+                request.getEndTime().toLocalDate()) > 366) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请假天数超过上限");
+        }
+        Long overlap = leaveMapper.selectCount(Wrappers.<WorkLeaveRequest>lambdaQuery()
+                .eq(WorkLeaveRequest::getEmploymentId, request.getEmploymentId())
+                .in(WorkLeaveRequest::getStatus, "PENDING_REVIEW", "APPROVED")
+                .le(WorkLeaveRequest::getStartTime, request.getEndTime())
+                .ge(WorkLeaveRequest::getEndTime, request.getStartTime()));
+        if (overlap > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该时间段已有待审批或已批准的请假");
         }
         Employment employment = employmentMapper.selectById(request.getEmploymentId());
         if (employment == null || !employment.getStudentId().equals(studentId)) {
@@ -74,6 +89,8 @@ public class LeaveServiceImpl implements LeaveService {
         leave.setEndTime(request.getEndTime());
         leave.setStatus("PENDING_REVIEW");
         leaveMapper.insert(leave);
+        messageService.notifyEmployer(employment.getEmployerId(), "LEAVE", "收到请假申请",
+                "有学生提交了请假申请，请及时审批。", leave.getId());
         return leave.getId();
     }
 
@@ -112,16 +129,20 @@ public class LeaveServiceImpl implements LeaveService {
         if (!"PENDING_REVIEW".equals(leave.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核的请假可被处理");
         }
-        WorkLeaveRequest update = new WorkLeaveRequest();
-        update.setId(leave.getId());
-        update.setAuditTime(LocalDateTime.now());
-        if (Boolean.TRUE.equals(request.getApproved())) {
-            update.setStatus("APPROVED");
-            markLeaveDays(leave);
-        } else {
-            update.setStatus("REJECTED");
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        int rows = leaveMapper.update(null, new LambdaUpdateWrapper<WorkLeaveRequest>()
+                .eq(WorkLeaveRequest::getId, leave.getId())
+                .eq(WorkLeaveRequest::getStatus, "PENDING_REVIEW")
+                .set(WorkLeaveRequest::getStatus, approved ? "APPROVED" : "REJECTED")
+                .set(WorkLeaveRequest::getAuditTime, LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "请假状态已变化，请刷新后重试");
         }
-        leaveMapper.updateById(update);
+        if (approved) {
+            markLeaveDays(leave);
+        }
+        messageService.notifyStudent(leave.getStudentId(), "LEAVE", "请假申请已处理",
+                approved ? "你的请假申请已批准。" : "你的请假申请被驳回。", leave.getId());
     }
 
     private void markLeaveDays(WorkLeaveRequest leave) {

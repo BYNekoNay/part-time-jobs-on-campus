@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.reputation.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -80,6 +81,9 @@ public class ReputationServiceImpl implements ReputationService {
         }
         Long studentId = employment.getStudentId();
         Long employerId = employment.getEmployerId();
+        if (!"COMPLETED".equals(employment.getStatus()) && !"EXITED".equals(employment.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "雇佣结束后才可进行信誉评价");
+        }
 
         // 识别评价方与目标
         Long evaluatorStudent = tryResolveStudent(userId);
@@ -145,17 +149,20 @@ public class ReputationServiceImpl implements ReputationService {
         if (evaluation == null) {
             throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
         }
+        if (!EVAL_VALID.equals(evaluation.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅有效评价可标记无效");
+        }
+        // 条件更新：只有 VALID → INVALID 成功时才冲销信誉分，避免重复冲销
+        int changed = evaluationMapper.update(null, new LambdaUpdateWrapper<WorkReputationEvaluation>()
+                .eq(WorkReputationEvaluation::getId, evaluation.getId())
+                .eq(WorkReputationEvaluation::getStatus, EVAL_VALID)
+                .set(WorkReputationEvaluation::getStatus, EVAL_INVALID)
+                .set(WorkReputationEvaluation::getInvalidReason, request.getInvalidReason()));
+        if (changed == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "评价状态已变化，请刷新后重试");
+        }
         String targetType = "EMPLOYER".equals(evaluation.getEvaluatorType()) ? ROLE_STUDENT : "EMPLOYER";
-        BigDecimal original = reputationDelta(avgOf(
-                evaluation.getDimWorkArrange() != null ? evaluation.getDimWorkArrange() : evaluation.getDimAttitude(),
-                evaluation.getDimSalaryTimely() != null ? evaluation.getDimSalaryTimely() : evaluation.getDimAttendance(),
-                evaluation.getDimEnvironment() != null ? evaluation.getDimEnvironment() : evaluation.getDimQuality(),
-                evaluation.getDimCommunication() != null ? evaluation.getDimCommunication() : 0));
-        WorkReputationEvaluation update = new WorkReputationEvaluation();
-        update.setId(evaluation.getId());
-        update.setStatus(EVAL_INVALID);
-        update.setInvalidReason(request.getInvalidReason());
-        evaluationMapper.updateById(update);
+        BigDecimal original = reputationDeltaOf(evaluation);
         // 撤销评价对信誉的影响
         applyScoreChange(targetType, evaluation.getTargetId(), original.negate(),
                 CHANGE_ADMIN_ADJUST, evaluation.getId(), "管理员标记评价无效：" + request.getInvalidReason());
@@ -227,8 +234,22 @@ public class ReputationServiceImpl implements ReputationService {
         } else {
             throw new BizException(ResultCode.FORBIDDEN, "只能对针对自身的评价发起仲裁", 403);
         }
-        if (!EVAL_UNDER_ARBITRATION.equals(evaluation.getStatus()) && !EVAL_VALID.equals(evaluation.getStatus())) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "该评价不可仲裁");
+        if (!EVAL_VALID.equals(evaluation.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅有效评价可发起仲裁");
+        }
+        Long pending = arbitrationMapper.selectCount(Wrappers.<WorkArbitration>lambdaQuery()
+                .eq(WorkArbitration::getEvaluationId, evaluation.getId())
+                .eq(WorkArbitration::getStatus, ARB_PENDING));
+        if (pending > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该评价已有进行中的仲裁");
+        }
+        // 条件更新评价状态，防止并发重复仲裁
+        int changed = evaluationMapper.update(null, new LambdaUpdateWrapper<WorkReputationEvaluation>()
+                .eq(WorkReputationEvaluation::getId, evaluation.getId())
+                .eq(WorkReputationEvaluation::getStatus, EVAL_VALID)
+                .set(WorkReputationEvaluation::getStatus, EVAL_UNDER_ARBITRATION));
+        if (changed == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "评价状态已变化，请刷新后重试");
         }
         WorkArbitration arbitration = new WorkArbitration();
         arbitration.setEvaluationId(evaluation.getId());
@@ -238,11 +259,6 @@ public class ReputationServiceImpl implements ReputationService {
         arbitration.setMaterialIds(request.getMaterialIds());
         arbitration.setStatus(ARB_PENDING);
         arbitrationMapper.insert(arbitration);
-
-        WorkReputationEvaluation update = new WorkReputationEvaluation();
-        update.setId(evaluation.getId());
-        update.setStatus(EVAL_UNDER_ARBITRATION);
-        evaluationMapper.updateById(update);
         return arbitration.getId();
     }
 
@@ -257,35 +273,40 @@ public class ReputationServiceImpl implements ReputationService {
         if (evaluation == null) {
             throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
         }
-        WorkArbitration update = new WorkArbitration();
-        update.setId(arbitration.getId());
-        update.setAdminRemark(request.getAdminRemark());
-        update.setAuditTime(LocalDateTime.now());
-
-        if (Boolean.TRUE.equals(request.getApproved())) {
-            update.setStatus(ARB_APPROVED);
-            String targetType = "EMPLOYER".equals(evaluation.getEvaluatorType()) ? ROLE_STUDENT : "EMPLOYER";
-            BigDecimal original = reputationDelta(avgOf(
-                    evaluation.getDimWorkArrange() != null ? evaluation.getDimWorkArrange() : evaluation.getDimAttitude(),
-                    evaluation.getDimSalaryTimely() != null ? evaluation.getDimSalaryTimely() : evaluation.getDimAttendance(),
-                    evaluation.getDimEnvironment() != null ? evaluation.getDimEnvironment() : evaluation.getDimQuality(),
-                    evaluation.getDimCommunication() != null ? evaluation.getDimCommunication() : 0));
-            WorkReputationEvaluation evalUpdate = new WorkReputationEvaluation();
-            evalUpdate.setId(evaluation.getId());
-            evalUpdate.setStatus(EVAL_INVALID);
-            evalUpdate.setInvalidReason("仲裁通过：" + request.getAdminRemark());
-            evaluationMapper.updateById(evalUpdate);
-            // 回补评价影响
-            applyScoreChange(targetType, evaluation.getTargetId(), original.negate(),
-                    CHANGE_ARBITRATION_PASS, evaluation.getId(), "仲裁通过，撤销差异评分影响");
-        } else {
-            update.setStatus(ARB_REJECTED);
-            WorkReputationEvaluation evalUpdate = new WorkReputationEvaluation();
-            evalUpdate.setId(evaluation.getId());
-            evalUpdate.setStatus(EVAL_VALID);
-            evaluationMapper.updateById(evalUpdate);
+        if (!ARB_PENDING.equals(arbitration.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仲裁申请已处理");
         }
-        arbitrationMapper.updateById(update);
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        int arbRows = arbitrationMapper.update(null, new LambdaUpdateWrapper<WorkArbitration>()
+                .eq(WorkArbitration::getId, arbitration.getId())
+                .eq(WorkArbitration::getStatus, ARB_PENDING)
+                .set(WorkArbitration::getStatus, approved ? ARB_APPROVED : ARB_REJECTED)
+                .set(WorkArbitration::getAdminRemark, request.getAdminRemark())
+                .set(WorkArbitration::getAuditTime, LocalDateTime.now()));
+        if (arbRows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仲裁申请已处理");
+        }
+
+        if (approved) {
+            // 条件更新：只有仲裁中的评价才转为无效并冲销，避免重复回补
+            int evalRows = evaluationMapper.update(null, new LambdaUpdateWrapper<WorkReputationEvaluation>()
+                    .eq(WorkReputationEvaluation::getId, evaluation.getId())
+                    .eq(WorkReputationEvaluation::getStatus, EVAL_UNDER_ARBITRATION)
+                    .set(WorkReputationEvaluation::getStatus, EVAL_INVALID)
+                    .set(WorkReputationEvaluation::getInvalidReason, "仲裁通过：" + request.getAdminRemark()));
+            if (evalRows > 0) {
+                String targetType = "EMPLOYER".equals(evaluation.getEvaluatorType()) ? ROLE_STUDENT : "EMPLOYER";
+                BigDecimal original = reputationDeltaOf(evaluation);
+                // 回补评价影响（按原评价实际生效的维度计算）
+                applyScoreChange(targetType, evaluation.getTargetId(), original.negate(),
+                        CHANGE_ARBITRATION_PASS, evaluation.getId(), "仲裁通过，撤销差异评分影响");
+            }
+        } else {
+            evaluationMapper.update(null, new LambdaUpdateWrapper<WorkReputationEvaluation>()
+                    .eq(WorkReputationEvaluation::getId, evaluation.getId())
+                    .eq(WorkReputationEvaluation::getStatus, EVAL_UNDER_ARBITRATION)
+                    .set(WorkReputationEvaluation::getStatus, EVAL_VALID));
+        }
     }
 
     // ================== 内部方法 ==================

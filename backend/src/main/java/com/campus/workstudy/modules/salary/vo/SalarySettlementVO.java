@@ -19,13 +19,17 @@ public class SalarySettlementVO {
     private LocalDate periodStart;
     private LocalDate periodEnd;
     private BigDecimal workHours;
+
+    private Integer shiftCount;
+
+    private String settlementType;
     private BigDecimal unitPrice;
     private BigDecimal grossAmount;
     private BigDecimal deductionAmount;
     private BigDecimal netAmount;
     private String deductionDetail;
     private String status;
-    private String voucherId;
+    private Long voucherId;
     private String confirmStatus;
     private LocalDateTime auditTime;
     private LocalDateTime createTime;

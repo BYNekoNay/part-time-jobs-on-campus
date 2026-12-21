@@ -21,6 +21,7 @@ import com.campus.workstudy.modules.auth.mapper.UserMapper;
 import com.campus.workstudy.modules.auth.mapper.UserRoleMapper;
 import com.campus.workstudy.modules.auth.service.AuthService;
 import com.campus.workstudy.security.JwtTokenProvider;
+import com.campus.workstudy.security.TokenVersionStore;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -54,6 +55,7 @@ public class AuthServiceImpl implements AuthService {
     private final PermissionMapper permissionMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenVersionStore tokenVersionStore;
     private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
@@ -154,6 +156,8 @@ public class AuthServiceImpl implements AuthService {
         update.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userMapper.updateById(update);
         redisTemplate.delete(REFRESH_KEY_PREFIX + userId);
+        // 改密后旧 access token 立即失效
+        tokenVersionStore.increment(userId);
     }
 
     @Override
@@ -203,10 +207,13 @@ public class AuthServiceImpl implements AuthService {
     public void logout(Long userId) {
         redisTemplate.delete(REFRESH_KEY_PREFIX + userId);
         redisTemplate.delete(PERM_KEY_PREFIX + userId);
+        // 登出后旧 access token 立即失效
+        tokenVersionStore.increment(userId);
     }
 
     private TokenResponse issueTokens(User user) {
-        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getUserType(), user.getUsername());
+        String accessToken = jwtTokenProvider.createAccessToken(
+                user.getId(), user.getUserType(), user.getUsername(), tokenVersionStore.current(user.getId()));
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getId());
 
         String refreshKey = REFRESH_KEY_PREFIX + user.getId();
@@ -252,6 +259,8 @@ public class AuthServiceImpl implements AuthService {
         profile.setContactName(request.getContactName());
         profile.setContactPhone(request.getContactPhone());
         profile.setStatus("PENDING_REVIEW");
+        // 新注册单位默认信用等级 B（对应保证金比例配置 B 档）
+        profile.setReputationLevel("B");
         profile.setReputationScore(new BigDecimal("100.00"));
         employerProfileMapper.insert(profile);
     }

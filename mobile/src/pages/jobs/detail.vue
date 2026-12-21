@@ -132,10 +132,11 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { getJob, favJob, unfavJob } from '@/api/job'
 import { createApplication } from '@/api/application'
-import { fmtMoney, settleLabel, intensityLabel } from '@/utils/dict'
+import { fmtMoney, settleLabel, intensityLabel, appStatus as appStatusLabel } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const job = ref(null)
 const applyVisible = ref(false)
@@ -156,22 +157,34 @@ const skillTags = computed(() => {
 
 const REAPPLICABLE = ['CANCELLED', 'UNIT_REJECTED']
 
+const isFull = computed(() => {
+  if (!job.value) return false
+  return Number(job.value.hiredCount || 0) >= Number(job.value.recruitCount || 0)
+})
+
 const canApply = computed(() => {
   if (!job.value) return false
-  if (job.value.status !== 'PUBLISHED') return false
+  if (job.value.status !== 'PUBLISHED' || isFull.value) return false
   return !job.value.applyStatus || REAPPLICABLE.includes(job.value.applyStatus)
 })
 
 const applyBtnText = computed(() => {
   if (!job.value) return '报名'
   if (job.value.status !== 'PUBLISHED') return '该岗位已下线'
-  if (!job.value.applyStatus || REAPPLICABLE.includes(job.value.applyStatus)) return '立即报名'
-  return '已报名'
+  if (isFull.value) return '名额已满'
+  if (!job.value.applyStatus) return '立即报名'
+  if (REAPPLICABLE.includes(job.value.applyStatus)) return '重新报名'
+  if (job.value.applyStatus === 'APPEALING') return '申诉中'
+  return appStatusLabel(job.value.applyStatus) || '已报名'
 })
 
 onLoad((options) => {
   const id = options && options.id
   if (id) loadDetail(id)
+})
+
+onShow(() => {
+  if (!guardPage('/pages/jobs/detail')) return
 })
 
 async function loadDetail(id) {

@@ -92,6 +92,7 @@ import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getTodayAttendance, checkIn, checkOut, getAttendances } from '@/api/attendance'
 import { fmtMoney, fmtTime, attStatus, settleLabel } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const tab = ref('today')
 const loading = ref(false)
@@ -164,6 +165,7 @@ function goWorkhour() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/attendance/check')) return
   loadToday()
   if (tab.value === 'history') loadHist(true)
 })
@@ -290,3 +292,4 @@ onShow(() => {
 .tag-缺勤 { background: #FBE9E8; color: $danger; }
 .tag-请假 { background: $primary-soft; color: $primary-deep; }
 </style>
+

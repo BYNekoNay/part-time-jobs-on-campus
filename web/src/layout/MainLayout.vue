@@ -128,6 +128,10 @@
             <el-icon><TrendCharts /></el-icon>
             <span>统计看板</span>
           </el-menu-item>
+          <el-menu-item index="/admin-deposit">
+            <el-icon><Wallet /></el-icon>
+            <span>保证金管理</span>
+          </el-menu-item>
           <el-menu-item index="/admin-notices">
             <el-icon><Bell /></el-icon>
             <span>公告管理</span>
@@ -399,3 +403,4 @@ const handleCommand = async (command) => {
   }
 }
 </style>
+

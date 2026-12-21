@@ -109,4 +109,12 @@ public class JobController {
         jobService.unfavorite(UserContext.userId(), id);
         return Result.ok();
     }
+
+    @Operation(summary = "按岗位取消收藏")
+    @RequireRole({"STUDENT"})
+    @DeleteMapping("/favorites/job/{jobId}")
+    public Result<Void> unfavoriteByJob(@PathVariable Long jobId) {
+        jobService.unfavoriteByJob(UserContext.userId(), jobId);
+        return Result.ok();
+    }
 }

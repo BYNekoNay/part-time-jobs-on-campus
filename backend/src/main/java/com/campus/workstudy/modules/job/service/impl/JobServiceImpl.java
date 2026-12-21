@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.job.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.context.UserContext;
 import com.campus.workstudy.common.exception.BizException;
@@ -25,6 +26,7 @@ import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
 import com.campus.workstudy.modules.job.service.JobService;
 import com.campus.workstudy.modules.job.vo.JobFavoriteVO;
 import com.campus.workstudy.modules.job.vo.JobVO;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class JobServiceImpl implements JobService {
     private final EmployerProfileMapper employerProfileMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final DepositService depositService;
+    private final MessageService messageService;
 
     @Override
     public Page<JobVO> search(Long userId, String userType, JobQueryRequest request) {
@@ -125,9 +128,28 @@ public class JobServiceImpl implements JobService {
     public void update(Long userId, Long jobId, JobUpdateRequest request) {
         validateEnums(request.getSettlementType(), request.getWorkIntensity());
         JobPosition job = requireOwnedJob(userId, jobId);
+        // 仅待审核/已驳回岗位可修改，已发布岗位应先下架
+        if (!STATUS_PENDING_REVIEW.equals(job.getStatus()) && !STATUS_REJECTED.equals(job.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核或已驳回的岗位可修改");
+        }
         requireCategory(request.getCategoryId());
-        applyCreate(job, request, job.getEmployerId());
+        java.math.BigDecimal oldDeposit = job.getDepositAmount() == null ? java.math.BigDecimal.ZERO : job.getDepositAmount();
+        Long employerId = job.getEmployerId();
+        applyCreate(job, request, employerId);
+        java.math.BigDecimal newDeposit = depositService.calcJobDeposit(employerId, job);
+        int diff = newDeposit.compareTo(oldDeposit);
+        if (diff != 0) {
+            java.math.BigDecimal delta = newDeposit.subtract(oldDeposit).abs();
+            String biz = "JOB_UPDATE_" + jobId + "_" + System.currentTimeMillis();
+            if (diff > 0) {
+                depositService.adjust(userId, employerId, "PAID", delta, biz, "岗位调整补缴保证金：" + job.getJobName());
+            } else {
+                depositService.adjust(userId, employerId, "REFUNDED", delta, biz, "岗位调整退还保证金差额：" + job.getJobName());
+            }
+            job.setDepositAmount(newDeposit);
+        }
         job.setStatus(STATUS_PENDING_REVIEW);
+        job.setRejectReason(null);
         jobPositionMapper.updateById(job);
     }
 
@@ -138,10 +160,21 @@ public class JobServiceImpl implements JobService {
         if (!STATUS_PUBLISHED.equals(job.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅已发布岗位可下架");
         }
-        JobPosition update = new JobPosition();
-        update.setId(jobId);
-        update.setStatus(STATUS_OFFLINE);
-        jobPositionMapper.updateById(update);
+        int rows = jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
+                .eq(JobPosition::getId, jobId)
+                .eq(JobPosition::getStatus, STATUS_PUBLISHED)
+                .set(JobPosition::getStatus, STATUS_OFFLINE));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
+        }
+        // 无在岗人员时下架退还该岗位保证金
+        if ((job.getHiredCount() == null || job.getHiredCount() == 0)
+                && job.getDepositAmount() != null && job.getDepositAmount().signum() > 0) {
+            depositService.adjust(userId, job.getEmployerId(), "REFUNDED", job.getDepositAmount(),
+                    "JOB_OFFLINE_" + jobId, "岗位下架退还保证金：" + job.getJobName());
+            job.setDepositAmount(java.math.BigDecimal.ZERO);
+            jobPositionMapper.updateById(job);
+        }
     }
 
     @Override
@@ -186,7 +219,14 @@ public class JobServiceImpl implements JobService {
         if (favorite == null || !favorite.getStudentId().equals(studentId)) {
             throw new BizException(ResultCode.NOT_FOUND, "收藏不存在");
         }
-        jobFavoriteMapper.deleteById(favoriteId);
+        jobFavoriteMapper.hardDelete(favoriteId, studentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unfavoriteByJob(Long userId, Long jobId) {
+        Long studentId = resolveStudentId(userId);
+        jobFavoriteMapper.hardDeleteByJob(jobId, studentId);
     }
 
     @Override
@@ -210,19 +250,33 @@ public class JobServiceImpl implements JobService {
         if (!STATUS_PENDING_REVIEW.equals(job.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核岗位可审核");
         }
+        String targetStatus;
+        String reason = null;
         if (ACTION_APPROVE.equalsIgnoreCase(action)) {
-            job.setStatus(STATUS_PUBLISHED);
-            job.setRejectReason(null);
+            targetStatus = STATUS_PUBLISHED;
         } else if (ACTION_REJECT.equalsIgnoreCase(action)) {
             if (!StringUtils.hasText(rejectReason)) {
                 throw new BizException(ResultCode.BAD_REQUEST, "驳回必须填写原因");
             }
-            job.setStatus(STATUS_REJECTED);
-            job.setRejectReason(rejectReason);
+            targetStatus = STATUS_REJECTED;
+            reason = rejectReason;
         } else {
             throw new BizException(ResultCode.BAD_REQUEST, "审核结果仅支持 APPROVE/REJECT");
         }
-        jobPositionMapper.updateById(job);
+        // 条件更新，防止重复审核
+        int rows = jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
+                .eq(JobPosition::getId, jobId)
+                .eq(JobPosition::getStatus, STATUS_PENDING_REVIEW)
+                .set(JobPosition::getStatus, targetStatus)
+                .set(JobPosition::getRejectReason, reason));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
+        }
+        messageService.notifyEmployer(job.getEmployerId(), "JOB", "岗位审核结果",
+                ACTION_APPROVE.equalsIgnoreCase(action)
+                        ? "你的岗位《" + job.getJobName() + "》已通过审核并发布。"
+                        : "你的岗位《" + job.getJobName() + "》被驳回：" + reason,
+                jobId);
     }
 
     private void applyCreate(JobPosition job, JobCreateRequest req, Long employerId) {

@@ -15,6 +15,9 @@
 
 ### 修复
 - 移动端 `pages/dispute/list.vue` 函数重名（submitStatement）编译错误
+- 移动端 M1：岗位详情"岗位要求/工作地点"乱码（第 7 号岗位脏数据修正为正常中文）
+- 移动端 M2：工资页扣除明细显示"?"（hasDeduction/deductionText 迁移至 `utils/dict.js` 显式导入，规避 tree-shaking 移除；并修正 `deduction_detail='?'` 脏数据）
+- 移动端 M4（P0）：角色隔离失效——学生可越权访问全部 5 个单位端页面。新增 `utils/guard.js` 页级守卫（ROLE_PATHS 角色路径映射），15 个角色专属页 `onShow` 接入；`auth.js` 存储双通道（uni API + localStorage 兜底，兼容 uni-h5 `{type,data}` 包装格式），`guard.js` 导航/提示降级兜底；修复 `jobs/list.vue` 缺失 `onShow` 导入
 
 ## [v1.1.0] - 2026-09-09
 

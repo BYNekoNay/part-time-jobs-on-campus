@@ -131,6 +131,11 @@ export const disputeTypeLabel = (s) => dict(DISPUTE_TYPE, s)
 
 export const fmtMoney = (v) => Number(v || 0).toFixed(2)
 
+const NO_DEDUCTION_VALUES = ['', '无', '无扣除', '?']
+export const hasDeduction = (row) => Number(row.deductionAmount) > 0 &&
+  !NO_DEDUCTION_VALUES.includes(String(row.deductionDetail ?? '').trim())
+export const deductionText = (row) => (hasDeduction(row) ? row.deductionDetail : '无扣除')
+
 export const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
 
 export const fmtDate = (t) => (t ? String(t).slice(0, 10) : '-')

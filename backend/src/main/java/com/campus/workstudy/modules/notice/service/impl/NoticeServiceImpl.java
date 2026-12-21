@@ -49,6 +49,17 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     @Override
+    public Page<NoticeVO> pageForAdmin(String status, Long page, Long size) {
+        var wrapper = Wrappers.<Notice>lambdaQuery()
+                .eq(StringUtils.hasText(status), Notice::getStatus, status)
+                .orderByDesc(Notice::getCreateTime)
+                .orderByDesc(Notice::getId);
+        Page<Notice> paged = noticeMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<NoticeVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
+        voPage.setRecords(toVOList(paged.getRecords()));
+        return voPage;
+    }
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(Long adminUserId, NoticeCreateRequest request) {
         validateTarget(request.getTargetType());
@@ -124,3 +135,4 @@ public class NoticeServiceImpl implements NoticeService {
         }).toList();
     }
 }
+
