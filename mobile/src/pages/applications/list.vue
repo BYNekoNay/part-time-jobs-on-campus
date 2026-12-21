@@ -38,6 +38,14 @@
           <text class="reason-label">申请理由</text>
           <text class="reason-text">{{ app.applyReason }}</text>
         </view>
+        <view class="app-reason" v-if="app.rejectReason">
+          <text class="reason-label">拒绝原因</text>
+          <text class="reason-text danger-text">{{ app.rejectReason }}</text>
+        </view>
+        <view class="app-reason" v-if="app.status === 'AWAIT_STUDENT_CONFIRM' && app.confirmDeadline">
+          <text class="reason-label">确认截止</text>
+          <text class="reason-text">{{ fmtTime(app.confirmDeadline) }} 前确认，逾期自动释放名额</text>
+        </view>
         <view class="app-foot">
           <text class="app-time">{{ fmtTime(app.createTime) }}</text>
           <view class="app-actions">
@@ -56,6 +64,9 @@
                 <text class="action-text">确认录用</text>
               </view>
             </template>
+            <view v-if="app.status === 'UNIT_REJECTED'" class="action-btn ghost" @click="onAppeal(app)">
+              <text class="action-text">申诉</text>
+            </view>
           </view>
         </view>
       </view>
@@ -71,7 +82,7 @@
 import { ref } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
-import { getApplications, cancelApplication, confirmApplication } from '@/api/application'
+import { getApplications, cancelApplication, confirmApplication, submitAppeal } from '@/api/application'
 import { appStatus, fmtMoney, fmtTime } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
 
@@ -80,7 +91,8 @@ const statusTabs = [
   { label: '待审核', value: 'PENDING_REVIEW' },
   { label: '待确认', value: 'AWAIT_STUDENT_CONFIRM' },
   { label: '已录用', value: 'ACTIVE' },
-  { label: '已结束', value: 'UNIT_REJECTED' }
+  { label: '被拒绝', value: 'UNIT_REJECTED' },
+  { label: '申诉中', value: 'APPEALING' }
 ]
 
 const status = ref('')
@@ -95,7 +107,6 @@ const fmt = (v) => fmtMoney(v)
 const statusClass = (s) => {
   const map = {
     ACTIVE: 'ok',
-    UNIT_APPROVED: 'ok',
     PENDING_REVIEW: 'warn',
     AWAIT_STUDENT_CONFIRM: 'warn',
     UNIT_REJECTED: 'bad',
@@ -179,6 +190,28 @@ function onConfirm(app, confirmed) {
       } catch (e) {
         /* toast 已抛出 */
       }
+    }
+  })
+}
+
+function onAppeal(app) {
+  uni.showModal({
+    title: '报名申诉',
+    editable: true,
+    placeholderText: '请说明被拒情况或申诉理由（必填）',
+    confirmText: '提交申诉',
+    success: async (r) => {
+      if (!r.confirm) return
+      const reason = String(r.content || '').trim()
+      if (!reason) {
+        uni.showToast({ title: '请填写申诉理由', icon: 'none' })
+        return
+      }
+      try {
+        await submitAppeal({ applicationId: app.id, reason })
+        uni.showToast({ title: '申诉已提交', icon: 'success' })
+        refresh()
+      } catch (e) { /* toast 已抛 */ }
     }
   })
 }
@@ -387,3 +420,5 @@ onReachBottom(() => {
   font-size: 25rpx;
 }
 </style>
+
+.danger-text { color: $danger; }

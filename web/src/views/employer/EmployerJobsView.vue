@@ -18,7 +18,10 @@
       </el-card>
     </div>
 
-    <el-card shadow="never">
+    <el-alert v-if="profileError" type="error" :title="profileError" :closable="false" show-icon class="mb">
+      <template #default><el-button size="small" @click="retryProfile">重试</el-button></template>
+    </el-alert>
+    <el-card v-else shadow="never">
       <el-table v-loading="loading" :data="list" stripe>
         <el-table-column prop="jobName" label="岗位名称" min-width="150" show-overflow-tooltip />
         <el-table-column label="工资标准" width="130">
@@ -192,6 +195,7 @@ const emptyForm = () => ({
   genderNote: ''
 })
 const form = reactive(emptyForm())
+const profileError = ref('')
 
 const rules = {
   jobName: [{ required: true, message: '请输入岗位名称', trigger: 'blur' }],
@@ -216,15 +220,25 @@ async function loadBalance() {
 }
 
 async function loadProfile() {
+  profileError.value = ''
   try {
     const res = await getProfile()
-    employerId.value = res.data?.profile?.id
+    const id = res.data?.profile?.id
+    if (!id) throw new Error('no profile')
+    employerId.value = id
   } catch (e) {
-    /* 取不到档案时后端仍按发布状态过滤 */
+    employerId.value = null
+    profileError.value = '单位档案加载失败，无法确定您的岗位范围，请重试'
   }
 }
 
+async function retryProfile() {
+  await loadProfile()
+  if (!profileError.value) load()
+}
+
 async function load() {
+  if (profileError.value || !employerId.value) return
   loading.value = true
   try {
     const params = { page: pagination.current, size: pagination.size }
@@ -315,7 +329,7 @@ onMounted(async () => {
   loadBalance()
   loadCategories()
   await loadProfile()
-  load()
+  if (!profileError.value) load()
 })
 </script>
 
@@ -332,5 +346,6 @@ onMounted(async () => {
 .hl { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 .deposit-tip { color: var(--el-text-color-regular); font-size: 12px; }
+.mb { margin-bottom: 16px; }
 .danger { color: var(--el-color-danger); }
 </style>

@@ -19,7 +19,7 @@ public interface ReputationService {
 
     ReputationVO myReputation(Long userId, String userType);
 
-    ReputationVO reputationByTarget(String targetType, Long targetId);
+    ReputationVO reputationByTarget(Long userId, String userType, String targetType, Long targetId);
 
     Long createArbitration(Long userId, ArbitrationCreateRequest request);
 

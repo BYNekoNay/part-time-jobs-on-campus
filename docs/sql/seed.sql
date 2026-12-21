@@ -1,33 +1,32 @@
 -- =====================================================================
 -- 高校勤工助学管理系统 seed.sql（演示/种子数据）
--- 版本：V1.0 ｜ 日期：2026-09 ｜ 对应文档：《数据库表清单》V1.0
--- 用法：先执行 schema.sql，再执行本脚本；全部使用固定 id 保证演示可复现
+-- 版本：V1.2 ｜ 日期：2026-12 ｜ 对应文档：《数据库表清单》
+-- 用法：应用启动时 Flyway 自动建表（V1/V2）；再执行本脚本（也可执行 docs/sql/schema.sql 后执行），全部使用固定 id 保证演示可复现
 --
--- 【演示账号】（密码均为 password，BCrypt 密文见下方常量）
+-- 【演示账号】（统一演示口令：Campus@2026，下方为真实可登录的 BCrypt 密文；生产环境请勿导入）
 --   管理员  ：admin / 系统管理员
 --   学生    ：stu01（张明）/ stu02（李华）/ stu03（王芳）
 --   单位    ：lib01（校图书馆）/ lab01（物理实验室）/ corp01（华晨科技）/ office01（创新创业学院办公室·待审核）
--- 下方密码密文为开发占位符，执行前请用 BCryptPasswordEncoder 生成自己的测试口令密文替换 <BCRYPT_HASH>
+-- 密文对应明文 Campus@2026，可直接登录演示；如需更换口令请重新生成 BCrypt 密文
 -- =====================================================================
 
 USE `work_study`;
 SET NAMES utf8mb4;
 
--- 演示用 BCrypt 密文（明文：password）
--- <BCRYPT_HASH>
+-- 演示用 BCrypt 密文（明文：Campus@2026）
 
 -- ---------------------------------------------------------------------
 -- 1. 账号与角色
 -- ---------------------------------------------------------------------
 INSERT INTO `sys_user` (`id`,`username`,`password`,`nickname`,`phone`,`user_type`,`status`) VALUES
-(1,'admin','<BCRYPT_HASH>','系统管理员','13900000000','ADMIN','ACTIVE'),
-(2,'stu01','<BCRYPT_HASH>','张明','13800000001','STUDENT','ACTIVE'),
-(3,'stu02','<BCRYPT_HASH>','李华','13800000002','STUDENT','ACTIVE'),
-(4,'stu03','<BCRYPT_HASH>','王芳','13800000003','STUDENT','ACTIVE'),
-(5,'lib01','<BCRYPT_HASH>','校图书馆','13900000001','EMPLOYER','ACTIVE'),
-(6,'lab01','<BCRYPT_HASH>','物理实验室','13900000002','EMPLOYER','ACTIVE'),
-(7,'corp01','<BCRYPT_HASH>','华晨科技','13900000003','EMPLOYER','ACTIVE'),
-(8,'office01','<BCRYPT_HASH>','创新创业学院办公室','13900000004','EMPLOYER','ACTIVE');
+(1,'admin','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','系统管理员','13900000000','ADMIN','ACTIVE'),
+(2,'stu01','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','张明','13800000001','STUDENT','ACTIVE'),
+(3,'stu02','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','李华','13800000002','STUDENT','ACTIVE'),
+(4,'stu03','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','王芳','13800000003','STUDENT','ACTIVE'),
+(5,'lib01','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','校图书馆','13900000001','EMPLOYER','ACTIVE'),
+(6,'lab01','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','物理实验室','13900000002','EMPLOYER','ACTIVE'),
+(7,'corp01','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','华晨科技','13900000003','EMPLOYER','ACTIVE'),
+(8,'office01','$2a$10$pdkswmvppOPi.faEt/1EnuWtj6ir71pPh0FsFjnNEeGYwXDbLNfFC','创新创业学院办公室','13900000004','EMPLOYER','ACTIVE');
 
 INSERT INTO `sys_role` (`id`,`role_code`,`role_name`) VALUES
 (1,'STUDENT','学生'),
@@ -90,7 +89,6 @@ INSERT INTO `sys_config` (`config_key`,`config_value`,`description`) VALUES
 
 INSERT INTO `sys_dict` (`dict_type`,`dict_key`,`dict_value`,`sort_no`) VALUES
 ('application_status','PENDING_REVIEW','待审核',1),
-('application_status','UNIT_APPROVED','单位已同意',2),
 ('application_status','UNIT_REJECTED','单位已拒绝',3),
 ('application_status','AWAIT_STUDENT_CONFIRM','待学生确认',4),
 ('application_status','ACTIVE','已生效',5),
@@ -148,7 +146,7 @@ INSERT INTO `work_application`
 (1,1,1,'希望利用课余时间勤工助学','细心耐心，喜欢阅读','周一至周五 18:00-21:00','ACTIVE',NOW(),NOW(),NOW(),0),
 (2,2,2,'希望锻炼办公能力','写作功底好，熟悉 Office','周二、周四下午','AWAIT_STUDENT_CONFIRM',DATE_ADD(NOW(), INTERVAL 24 HOUR),NULL,NOW(),0),
 (3,3,3,'对实验室工作感兴趣','物理学专业，动手能力强','周三、周五晚上','PENDING_REVIEW',NULL,NULL,NULL,0),
-(4,5,2,'希望获得企业实习经验','打字速度快','周六、周日','UNIT_REJECTED',NULL,NULL,NOW(),0),
+(4,5,2,'希望获得企业实习经验','打字速度快','周六、周日','APPEALING',NULL,NULL,NOW(),0),
 (5,1,3,'兼职补贴生活开销','认真负责','周三、周五晚上','CANCELLED',NULL,NULL,NULL,0);
 
 INSERT INTO `work_application_appeal` (`application_id`,`student_id`,`reason`,`status`,`deadline`) VALUES
@@ -169,6 +167,8 @@ INSERT INTO `work_leave_request` (`employment_id`,`student_id`,`leave_type`,`rea
 (1,1,'PERSONAL','课程冲突，请假一次','2026-09-04 18:00:00','2026-09-04 20:00:00','APPROVED','2026-09-03 10:00:00');
 
 INSERT INTO `work_workhour` (`employment_id`,`student_id`,`stat_period`,`period_start`,`period_end`,`work_hours`,`confirm_status`,`confirmed_by`,`confirm_time`) VALUES
+(1,1,'DAY','2026-09-01','2026-09-01',2.00,'CONFIRMED',5,'2026-09-01 20:05:00'),
+(1,1,'DAY','2026-09-02','2026-09-02',1.50,'CONFIRMED',5,'2026-09-02 19:35:00'),
 (1,1,'WEEK','2026-09-01','2026-09-07',3.50,'CONFIRMED',5,'2026-09-08 09:00:00');
 
 -- ---------------------------------------------------------------------
@@ -184,12 +184,12 @@ INSERT INTO `work_salary_settlement`
 INSERT INTO `work_deposit_config` (`reputation_level`,`ratio`,`status`) VALUES
 ('S',5.00,'ACTIVE'),('A',10.00,'ACTIVE'),('B',15.00,'ACTIVE'),('C',20.00,'ACTIVE');
 
-INSERT INTO `work_deposit_record` (`employer_id`,`job_id`,`record_type`,`amount`,`balance`,`operator_id`,`remark`) VALUES
-(1,1,'PAID',200.00,200.00,5,'发岗保证金：图书馆图书整理助理'),
-(1,2,'PAID',150.00,350.00,5,'发岗保证金：办公室文员助理'),
-(2,3,'PAID',180.00,180.00,6,'发岗保证金：实验室设备维护助理'),
-(2,4,'PAID',120.00,300.00,6,'发岗保证金：校园活动志愿者'),
-(3,5,'PAID',300.00,300.00,7,'发岗保证金：企业数据录入兼职');
+INSERT INTO `work_deposit_record` (`employer_id`,`job_id`,`record_type`,`amount`,`balance`,`available_balance`,`frozen_balance`,`relate_biz`,`operator_id`,`remark`) VALUES
+(1,1,'PAID',200.00,200.00,200.00,0.00,'JOB_PUBLISH_1',5,'发岗保证金：图书馆图书整理助理'),
+(1,2,'PAID',150.00,350.00,350.00,0.00,'JOB_PUBLISH_2',5,'发岗保证金：办公室文员助理'),
+(2,3,'PAID',180.00,180.00,180.00,0.00,'JOB_PUBLISH_3',6,'发岗保证金：实验室设备维护助理'),
+(2,4,'PAID',120.00,300.00,300.00,0.00,'JOB_PUBLISH_4',6,'发岗保证金：校园活动志愿者'),
+(3,5,'PAID',300.00,300.00,300.00,0.00,'JOB_PUBLISH_5',7,'发岗保证金：企业数据录入兼职');
 
 -- ---------------------------------------------------------------------
 -- 10. 信誉

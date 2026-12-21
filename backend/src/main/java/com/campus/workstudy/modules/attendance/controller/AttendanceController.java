@@ -52,12 +52,13 @@ public class AttendanceController {
     @Operation(summary = "考勤列表")
     @GetMapping
     public Result<Page<AttendanceVO>> page(@RequestParam(required = false) Long employmentId,
+                                           @RequestParam(required = false) String status,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
                                            @RequestParam(defaultValue = "1") Long page,
                                            @RequestParam(defaultValue = "10") Long size) {
         return Result.ok(attendanceService.page(UserContext.userId(), UserContext.userType(),
-                employmentId, startDate, endDate, page, size));
+                employmentId, status, startDate, endDate, page, size));
     }
 
     @Operation(summary = "今日考勤面板（学生）")

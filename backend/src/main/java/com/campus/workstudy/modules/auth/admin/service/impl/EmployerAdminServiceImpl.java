@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.auth.admin.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -7,8 +8,10 @@ import com.campus.workstudy.common.result.ResultCode;
 import com.campus.workstudy.modules.auth.admin.dto.EmployerAuditRequest;
 import com.campus.workstudy.modules.auth.admin.service.EmployerAdminService;
 import com.campus.workstudy.modules.auth.admin.vo.EmployerAdminVO;
+import com.campus.workstudy.modules.auth.dto.EmployerResubmitRequest;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +27,7 @@ public class EmployerAdminServiceImpl implements EmployerAdminService {
     private static final String STATUS_BLACKLISTED = "BLACKLISTED";
 
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     public Page<EmployerAdminVO> page(String status, long page, long size) {
@@ -56,6 +60,38 @@ public class EmployerAdminServiceImpl implements EmployerAdminService {
             update.setRejectReason(request.getRejectReason());
         }
         employerProfileMapper.updateById(update);
+        if (messageService != null) {
+            boolean approved = Boolean.TRUE.equals(request.getApproved());
+            messageService.notifyEmployer(id, "EMPLOYER_AUDIT", "单位资质审核结果",
+                    approved ? "你单位的资质审核已通过，可发布岗位。" : "你单位的资质审核被驳回：" + request.getRejectReason() + "，可修改资料后重新提交。",
+                    id);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resubmit(Long userId, EmployerResubmitRequest request) {
+        EmployerProfile profile = employerProfileMapper.selectOne(Wrappers.<EmployerProfile>lambdaQuery()
+                .eq(EmployerProfile::getUserId, userId).last("LIMIT 1"));
+        if (profile == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
+        }
+        if (!STATUS_REJECTED.equals(profile.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅审核被驳回的单位可修改资料重提");
+        }
+        int rows = employerProfileMapper.update(null, new LambdaUpdateWrapper<EmployerProfile>()
+                .eq(EmployerProfile::getId, profile.getId())
+                .eq(EmployerProfile::getStatus, STATUS_REJECTED)
+                .set(EmployerProfile::getUnitType, request.getUnitType())
+                .set(EmployerProfile::getCategory, request.getCategory())
+                .set(EmployerProfile::getContactName, request.getContactName())
+                .set(EmployerProfile::getContactPhone, request.getContactPhone())
+                .set(EmployerProfile::getStatus, STATUS_PENDING)
+                .set(EmployerProfile::getRejectReason, null)
+                .set(EmployerProfile::getAuditTime, null));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "单位状态已变化，请刷新后重试");
+        }
     }
 
     private EmployerAdminVO toVO(EmployerProfile p) {

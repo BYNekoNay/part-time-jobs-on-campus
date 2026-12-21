@@ -81,7 +81,7 @@
           <el-row :gutter="12">
             <el-col :span="8"><mini label="低信誉单位" :value="s.lowReputationEmployers" /></el-col>
             <el-col :span="8"><mini label="低信誉学生" :value="s.lowReputationStudents" /></el-col>
-            <el-col :span="8"><mini label="待拉黑" :value="s.pendingBlacklist" /></el-col>
+            <el-col :span="8"><mini label="拟纳入黑名单" :value="s.lowReputationBelow60" /></el-col>
           </el-row>
         </el-card>
       </el-col>

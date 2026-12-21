@@ -1,5 +1,5 @@
 const puppeteer = require('puppeteer-core');
-const PROD = 'http://101.35.239.218';
+const PROD = process.env.BASE_URL || 'http://localhost:5173';
 const OUT = 'D:/codegitee/part-time-jobs-on-campus/docs/论文/figures/png/';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   }
   async function loginAndInject(username) {
     const { ok, msg } = await page.evaluate(async (uname) => {
-      const res = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uname, password: '123456' }) });
+      const res = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uname, password: process.env.SMOKE_PASSWORD }) });
       const j = await res.json();
       if (j.code !== 0) return { ok: false, msg: j.message };
       localStorage.setItem('ws_access_token', j.data.accessToken);
@@ -82,7 +82,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       if (ins.length < 2) return;
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
       const fill = (el, val) => { setter.call(el, val); el.dispatchEvent(new Event('input', { bubbles: true })); };
-      fill(ins[0], uname); fill(ins[1], '123456');
+      fill(ins[0], uname); fill(ins[1], process.env.SMOKE_PASSWORD);
     }, username);
     await page.evaluate(() => { const b = Array.from(document.querySelectorAll('uni-button, button')).find(x => (x.textContent || '').includes('登')); if (b) b.click(); });
     await sleep(7000);

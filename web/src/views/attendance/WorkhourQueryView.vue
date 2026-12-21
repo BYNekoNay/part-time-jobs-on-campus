@@ -32,7 +32,13 @@
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.confirmStatus !== 'DISPUTING'" size="small" text type="danger" @click="openAppeal(row)">申诉</el-button>
+            <el-button
+              v-if="row.confirmStatus === 'CONFIRMED' && row.id && (period === 'DAY' || row.statPeriod === 'DAY')"
+              size="small" text type="danger" @click="openAppeal(row)"
+            >申诉</el-button>
+            <el-tooltip v-else-if="period !== 'DAY' && row.confirmStatus === 'CONFIRMED'" content="请切换到按日视图选择具体某天发起申诉" placement="top">
+              <span class="muted">按日申诉</span>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -66,7 +72,7 @@
         <el-form-item label="岗位">{{ appealTarget?.jobName }}</el-form-item>
         <el-form-item label="当前工时">{{ appealTarget ? fmt(appealTarget.workHours) : '-' }} h</el-form-item>
         <el-form-item label="期望工时">
-          <el-input-number v-model="appealForm.expectedHours" :min="0" :precision="2" style="width: 100%" />
+          <el-input-number v-model="appealForm.expectedHours" :min="0" :max="24" :precision="2" style="width: 100%" />
         </el-form-item>
         <el-form-item label="申诉理由" required>
           <el-input v-model="appealForm.reason" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="说明申诉原因" />
@@ -159,5 +165,6 @@ onMounted(() => {
 .filters { display: flex; gap: 12px; align-items: center; }
 .date { width: 160px; }
 .hl { color: var(--primary-deep); font-weight: 600; }
+.muted { color: var(--el-text-color-regular); font-size: 12px; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 </style>

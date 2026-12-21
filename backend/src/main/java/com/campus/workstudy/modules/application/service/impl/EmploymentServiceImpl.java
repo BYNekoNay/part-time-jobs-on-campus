@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
 import com.campus.workstudy.common.result.ResultCode;
+import com.campus.workstudy.modules.application.entity.Application;
 import com.campus.workstudy.modules.application.entity.Employment;
+import com.campus.workstudy.modules.application.mapper.ApplicationMapper;
 import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
 import com.campus.workstudy.modules.application.service.EmploymentService;
 import com.campus.workstudy.modules.application.vo.EmploymentVO;
@@ -40,6 +42,7 @@ public class EmploymentServiceImpl implements EmploymentService {
     private static final String STATUS_COMPLETED = "COMPLETED";
 
     private final EmploymentMapper employmentMapper;
+    private final ApplicationMapper applicationMapper;
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
@@ -115,6 +118,7 @@ public class EmploymentServiceImpl implements EmploymentService {
         }
         if (approved) {
             releaseSlot(employment.getJobId());
+            closeApplication(employment.getApplicationId());
         }
         messageService.notifyStudent(employment.getStudentId(), "EMPLOYMENT",
                 approved ? "退出申请已通过" : "退出申请被拒绝",
@@ -138,8 +142,20 @@ public class EmploymentServiceImpl implements EmploymentService {
             throw new BizException(ResultCode.ILLEGAL_STATE, "当前雇佣状态不允许结束");
         }
         releaseSlot(employment.getJobId());
+        closeApplication(employment.getApplicationId());
         messageService.notifyStudent(employment.getStudentId(), "EMPLOYMENT",
                 "雇佣已结束", "单位已结束《" + jobNameOf(employment.getJobId()) + "》的雇佣关系。", employmentId);
+    }
+
+    /** 雇佣退出/结束后同步关闭报名，使学生可重新报名同一岗位并通过 active_key 唯一约束 */
+    private void closeApplication(Long applicationId) {
+        if (applicationId == null) {
+            return;
+        }
+        applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                .eq(Application::getId, applicationId)
+                .in(Application::getStatus, STATUS_ACTIVE)
+                .set(Application::getStatus, "CANCELLED"));
     }
 
     private void releaseSlot(Long jobId) {

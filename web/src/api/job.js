@@ -23,3 +23,4 @@ export const favJob = (data) => request.post('/jobs/favorites', data)
 export const getMyFavorites = (params) => request.get('/jobs/favorites/my', { params })
 
 export const unfavJob = (id) => request.delete(`/jobs/favorites/${id}`)
+export const unfavJobByJobId = (jobId) => request.delete(`/jobs/favorites/job/${jobId}`)

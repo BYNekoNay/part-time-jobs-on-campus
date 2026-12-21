@@ -29,6 +29,9 @@ public class WorkSalaryAppeal {
 
     private String adminRemark;
 
+    /** 申诉前的结算单状态（APPROVED / PAID），驳回时按原状态恢复 */
+    private String prevStatus;
+
     @TableField(fill = FieldFill.INSERT)
     private Long createBy;
 

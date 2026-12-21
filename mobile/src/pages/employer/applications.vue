@@ -80,7 +80,7 @@ import { guardPage } from '@/utils/guard'
 const statusTabs = [
   { value: '', label: '全部' },
   { value: 'PENDING_REVIEW', label: '待审核' },
-  { value: 'UNIT_APPROVED', label: '已同意' },
+  { value: 'AWAIT_STUDENT_CONFIRM', label: '待学生确认' },
   { value: 'ACTIVE', label: '已录用' },
   { value: 'UNIT_REJECTED', label: '已拒绝' }
 ]
@@ -123,12 +123,17 @@ function doReview(row, approved) {
     uni.showModal({
       title: '拒绝报名',
       editable: true,
-      placeholderText: '请输入拒绝原因（选填）',
+      placeholderText: '请输入拒绝原因（必填）',
       confirmText: '拒绝',
       confirmColor: '#E2706A',
       success: async (r) => {
         if (!r.confirm) return
-        await submitReview(row, approved, r.content || '')
+        const reason = String(r.content || '').trim()
+        if (!reason) {
+          uni.showToast({ title: '请填写拒绝原因', icon: 'none' })
+          return
+        }
+        await submitReview(row, approved, reason)
       }
     })
     return

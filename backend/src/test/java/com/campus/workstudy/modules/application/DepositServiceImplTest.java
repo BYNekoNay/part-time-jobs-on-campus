@@ -7,6 +7,7 @@ import com.campus.workstudy.modules.application.mapper.DepositRecordMapper;
 import com.campus.workstudy.modules.application.service.impl.DepositServiceImpl;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,7 +28,7 @@ class DepositServiceImplTest {
     void setUp() {
         recordMapper = mock(DepositRecordMapper.class);
         employerMapper = mock(EmployerProfileMapper.class);
-        service = new DepositServiceImpl(recordMapper, mock(DepositConfigMapper.class), employerMapper);
+        service = new DepositServiceImpl(recordMapper, mock(DepositConfigMapper.class), employerMapper, mock(MessageService.class));
         EmployerProfile employer = new EmployerProfile();
         employer.setId(10L);
         when(employerMapper.selectById(10L)).thenReturn(employer);

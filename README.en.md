@@ -1,36 +1,62 @@
-# 高校勤工助学
+# Campus Work-Study Management System
 
-#### Description
-{**When you're done, you can delete the content in this README and update the file with details for others getting started with your repository**}
+A full-stack management platform for university work-study programs, covering job publishing, applications, attendance & work-hour confirmation, salary settlement, deposits, reputation & arbitration, and disputes.
 
-#### Software Architecture
-Software architecture description
+- **Backend**: Spring Boot 3.3.5, Java 17, MyBatis-Plus 3.5.7, MySQL 8.0, Redis 7, Flyway, JJWT 0.12.6, Knife4j 4.4.0 — custom `AuthInterceptor` + `@RequireRole` / `@RequirePermission` + service-layer ownership checks, BCrypt password hashing
+- **Web**: Vue 3 + Vite + Element Plus + ECharts (student / employer / admin portals)
+- **Mobile H5**: uni-app (Vue 3 + Vite) for students and employers
 
-#### Installation
+## Repository Layout
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+| Path | Description |
+|---|---|
+| `backend/` | Spring Boot REST API (`/api/v1`) |
+| `web/` | PC web frontend |
+| `mobile/` | uni-app H5 frontend |
+| `docs/` | Design, standards, API reference, SQL scripts and thesis materials |
+| `scripts/` | Smoke test script (`smoke_m1.ps1`) |
+| `deploy/` | Deployment verification script (`verify-prod.sh`) |
 
-#### Instructions
+## Local Development
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+### 1. Database
 
-#### Contribution
+```bash
+mysql -u root -p -e "CREATE DATABASE work_study DEFAULT CHARACTER SET utf8mb4;"
+mysql -u root -p work_study < docs/sql/seed.sql
+```
 
-1.  Fork the repository
-2.  Create Feat_xxx branch
-3.  Commit your code
-4.  Create Pull Request
+Schema is managed by Flyway on backend startup:
+- Fresh database: runs `V1__init_schema.sql` (all `CREATE TABLE IF NOT EXISTS`, no `DROP`) then `V2__upgrade_existing_schema.sql`.
+- Existing database: `baseline-on-migrate: true` with `baseline-version: 1`, so V1 is skipped and only V2 (idempotent conditional column/index additions) runs without deleting data.
 
+### 2. Environment Variables
 
-#### Gitee Feature
+Inject via environment variables (see `backend/src/main/resources/application.yml`): `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PASSWORD`, `JWT_SECRET`. Never commit `.env` files or real secrets.
 
-1.  You can use Readme\_XXX.md to support different languages, such as Readme\_en.md, Readme\_zh.md
-2.  Gitee blog [blog.gitee.com](https://blog.gitee.com)
-3.  Explore open source project [https://gitee.com/explore](https://gitee.com/explore)
-4.  The most valuable open source project [GVP](https://gitee.com/gvp)
-5.  The manual of Gitee [https://gitee.com/help](https://gitee.com/help)
-6.  The most popular members  [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+### 3. Run
+
+```bash
+# Backend
+cd backend && mvn -o spring-boot:run
+
+# Web
+cd web && npm install && npm run dev
+
+# Mobile H5
+cd mobile && npm install && npm run dev:h5
+```
+
+Demo accounts (student `stu01`, employer `corp01`, admin `admin`) share the rotated demo password described in `docs/sql/seed.sql` / `README.md`; seed stores only a real BCrypt hash. Change it for any non-demo deployment.
+
+## Quality Gates
+
+- Backend: `cd backend && mvn -o test` (deposit idempotency, salary appeal state restoration & re-settlement, JWT)
+- Web: `cd web && node --test tests/constants.test.mjs && npm run build`
+- Mobile: `cd mobile && node --test tests/dict.test.mjs && npm run build:h5`
+- Smoke: set `SMOKE_PASSWORD` then run `scripts/smoke_m1.ps1` (no hard-coded password fallback)
+- Deployment verification: `deploy/verify-prod.sh` (HSTS assertion only for HTTPS targets)
+
+## Documentation
+
+Start from `docs/接口总表.md`, `docs/05_详细设计说明书.md`, `docs/数据库表清单.md` and `docs/design/10_表实体映射.md`. Meeting notes and change history are in `CHANGELOG.md`. The repository does not contain production credentials, server IPs, or obsolete technology claims (Spring Security filter chain, DataPermission, EasyExcel, Hutool).

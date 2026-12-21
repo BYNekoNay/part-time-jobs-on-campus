@@ -50,6 +50,11 @@
         <text class="menu-text">我的工资</text>
         <uni-icons type="right" :size="16" color="#C9C0D8" />
       </view>
+      <view class="menu-item" @click="go('/pages/employments/list')">
+        <view class="menu-icon bubble"><uni-icons type="briefcase" :size="20" color="#7B63B8" /></view>
+        <text class="menu-text">雇佣管理</text>
+        <uni-icons type="right" :size="16" color="#C9C0D8" />
+      </view>
       <view class="menu-item" @click="go('/pages/reputation/index')">
         <view class="menu-icon bubble"><uni-icons type="star-filled" :size="20" color="#7B63B8" /></view>
         <text class="menu-text">信誉与评价</text>
@@ -140,17 +145,23 @@ const profileFields = computed(() => {
   if (!p) return {}
   if (profile.value.userType === 'STUDENT') {
     return {
+      姓名: p.name || '-',
       学号: p.studentNo || '-',
       学院: p.college || '-',
       专业: p.major || '-',
-      年级: p.grade || '-'
+      性别: p.gender || '-',
+      信誉分: p.reputationScore != null ? p.reputationScore : '-'
     }
   }
+  const statusMap = { PENDING_REVIEW: '待审核', APPROVED: '已通过', REJECTED: '已驳回', BLACKLISTED: '已拉黑' }
   return {
     单位名称: p.unitName || '-',
-    联系人: p.contactPerson || '-',
+    单位类型: p.unitType || '-',
+    经营分类: p.category || '-',
+    联系人: p.contactName || '-',
     联系电话: p.contactPhone || '-',
-    单位地址: p.unitAddress || '-'
+    审核状态: statusMap[p.status] || p.status || '-',
+    信用等级: p.reputationLevel || '-'
   }
 })
 

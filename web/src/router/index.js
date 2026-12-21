@@ -28,7 +28,11 @@ const ROLE_PATHS = {
   '/notices': ['STUDENT', 'EMPLOYER'],
   '/messages': ['STUDENT', 'EMPLOYER'],
   '/admin-notices': ['ADMIN'],
-  '/admin-deposit': ['ADMIN']
+  '/admin-deposit': ['ADMIN'],
+  '/admin-application-appeals': ['ADMIN'],
+  '/admin-workhour-appeals': ['ADMIN'],
+  '/employer-profile': ['EMPLOYER'],
+  '/employments': ['STUDENT', 'EMPLOYER', 'ADMIN']
 }
 
 function allowedRoles(path) {
@@ -212,6 +216,30 @@ const routes = [
         meta: { title: '保证金管理' }
       },
 
+      {
+        path: 'admin-application-appeals',
+        name: 'AdminApplicationAppeals',
+        component: () => import('@/views/application/AdminApplicationAppealView.vue'),
+        meta: { title: '报名申诉审核' }
+      },
+      {
+        path: 'admin-workhour-appeals',
+        name: 'AdminWorkhourAppeals',
+        component: () => import('@/views/attendance/AdminWorkhourAppealView.vue'),
+        meta: { title: '工时申诉审核' }
+      },
+      {
+        path: 'employer-profile',
+        name: 'EmployerProfile',
+        component: () => import('@/views/employer/EmployerProfileView.vue'),
+        meta: { title: '单位档案' }
+      },
+      {
+        path: 'employments',
+        name: 'Employments',
+        component: () => import('@/views/employment/EmploymentListView.vue'),
+        meta: { title: '雇佣管理' }
+      },
       {
         path: 'admin-notices',
         name: 'AdminNotices',

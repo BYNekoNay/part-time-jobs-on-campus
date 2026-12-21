@@ -39,8 +39,14 @@
       </el-table-column>
       <el-table-column label="操作" width="110" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.confirmStatus === 'PENDING'" size="small" type="primary" @click="doConfirm(row)">确认</el-button>
-          <span v-else class="muted">{{ whStatus(row.confirmStatus).label }}</span>
+          <template v-if="period === 'DAY'">
+            <el-button v-if="row.confirmStatus === 'PENDING' && row.id" size="small" type="primary" @click="doConfirm(row)">确认</el-button>
+            <span v-else class="muted">{{ whStatus(row.confirmStatus).label }}</span>
+          </template>
+          <template v-else>
+            <el-button v-if="row.confirmStatus === 'PENDING'" size="small" type="primary" plain @click="doConfirmPeriod(row)">确认该周期</el-button>
+            <span v-else class="muted">{{ whStatus(row.confirmStatus).label }}</span>
+          </template>
         </template>
       </el-table-column>
     </el-table>
@@ -54,10 +60,10 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { queryWorkhours, confirmWorkhour } from '@/api/workhour'
+import { queryWorkhours, confirmWorkhour, confirmWorkhourPeriod } from '@/api/workhour'
 import { whStatus, WORKHOUR_CONFIRM } from '@/utils/constants'
 
-const period = ref('MONTH')
+const period = ref('DAY')
 const statusFilter = ref('PENDING')
 const list = ref([])
 const total = ref(0)
@@ -83,9 +89,25 @@ function reload() { pagination.current = 1; load() }
 function onPage(page) { pagination.current = page; load() }
 
 async function doConfirm(row) {
-  await ElMessageBox.confirm(`确认学生「${row.studentName}」的周期（${row.periodStart}~${row.periodEnd}）工时 ${fmt(row.workHours)}h 吗？`, '工时确认', { type: 'info' })
+  if (!row.id) return ElMessage.warning('聚合行无法单条确认，请使用「确认该周期」或切换到按日视图')
+  await ElMessageBox.confirm(`确认学生「${row.studentName}」${row.periodStart} 的日工时 ${fmt(row.workHours)}h 吗？`, '工时确认', { type: 'info' })
   await confirmWorkhour(row.id)
   ElMessage.success('已确认')
+  reload()
+}
+
+async function doConfirmPeriod(row) {
+  await ElMessageBox.confirm(
+    `将一次性确认学生「${row.studentName}」在 ${row.periodStart} ~ ${row.periodEnd} 期间所有待确认的日工时（合计 ${fmt(row.workHours)}h），确认继续吗？`,
+    '按周期批量确认',
+    { type: 'info' }
+  )
+  const res = await confirmWorkhourPeriod({
+    employmentId: row.employmentId,
+    start: row.periodStart,
+    end: row.periodEnd
+  })
+  ElMessage.success(`已确认 ${res.data ?? 0} 天日工时`)
   reload()
 }
 

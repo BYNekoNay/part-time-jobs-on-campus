@@ -11,6 +11,13 @@ const request = axios.create({
 const raw = axios.create({ baseURL: '/api/v1', timeout: 15000 })
 
 let refreshing = null
+let lastToast = { text: '', at: 0 }
+function toastError(text) {
+  const now = Date.now()
+  if (lastToast.text === text && now - lastToast.at < 1500) return
+  lastToast = { text, at: now }
+  ElMessage.error(text)
+}
 const waiters = []
 
 function notifyRefresh(done, token) {
@@ -72,7 +79,7 @@ request.interceptors.response.use(
     if (res.code === 10001 || res.code === 10005) {
       redirectLogin()
     }
-    ElMessage.error(res.message || '请求失败')
+    toastError(res.message || '请求失败')
     return Promise.reject(new Error(res.message || '请求失败'))
   },
   async (error) => {
@@ -99,7 +106,7 @@ request.interceptors.response.use(
       redirectLogin()
       ElMessage.error('登录已过期，请重新登录')
     } else if (!isAuthCall) {
-      ElMessage.error(error.response?.data?.message || error.message || '网络异常')
+      toastError(error.response?.data?.message || error.message || '网络异常')
     }
     return Promise.reject(error)
   }

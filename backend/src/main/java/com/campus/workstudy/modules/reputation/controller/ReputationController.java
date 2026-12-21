@@ -64,7 +64,7 @@ public class ReputationController {
     @Operation(summary = "查询指定对象信誉分")
     @GetMapping("/reputation/{targetType}/{targetId}")
     public Result<ReputationVO> reputationByTarget(@PathVariable String targetType, @PathVariable Long targetId) {
-        return Result.ok(reputationService.reputationByTarget(targetType, targetId));
+        return Result.ok(reputationService.reputationByTarget(UserContext.userId(), UserContext.userType(), targetType, targetId));
     }
 
     @Operation(summary = "仲裁申请列表")

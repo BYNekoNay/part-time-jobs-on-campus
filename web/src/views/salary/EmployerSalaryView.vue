@@ -35,6 +35,7 @@
       <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 'PENDING_SUBMIT'">
+            <el-button size="small" plain type="warning" @click="openEdit(row)">修改重提</el-button>
             <el-button size="small" type="primary" @click="doSubmit(row)">提交审核</el-button>
           </template>
           <span v-else class="muted">{{ salaryStatus(row.status).label }}</span>
@@ -47,10 +48,10 @@
     </div>
   </el-card>
 
-  <el-dialog v-model="createVisible" title="生成工资结算单" width="500px" append-to-body>
+  <el-dialog v-model="createVisible" :title="editingId ? '修改并重新提交结算单' : '生成工资结算单'" width="500px" append-to-body>
     <el-form label-width="100px">
       <el-form-item label="雇佣岗位" required>
-        <el-select v-model="createForm.employmentId" placeholder="请选择生效中的学生岗位" style="width: 100%" filterable @change="onEmploymentChange">
+        <el-select v-model="createForm.employmentId" :disabled="!!editingId" placeholder="请选择生效中的学生岗位" style="width: 100%" filterable @change="onEmploymentChange">
           <el-option v-for="emp in activeEmployments" :key="emp.id" :label="`${emp.jobName} - ${emp.studentName}`" :value="emp.id" />
         </el-select>
       </el-form-item>
@@ -69,7 +70,7 @@
     </el-form>
     <template #footer>
       <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" :disabled="!createForm.employmentId || !createForm.period || !createForm.deductionDetail" @click="doCreate">生成</el-button>
+      <el-button type="primary" :loading="submitting" :disabled="!createForm.employmentId || !createForm.period || !createForm.deductionDetail" @click="doCreate">{{ editingId ? '保存并重新提交' : '生成' }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -90,6 +91,7 @@ const pagination = reactive({ current: 1, size: 10 })
 const activeEmployments = ref([])
 const createVisible = ref(false)
 const submitting = ref(false)
+const editingId = ref(null)
 const createForm = reactive({
   employmentId: null,
   unitPrice: 0,
@@ -131,6 +133,7 @@ async function load() {
 function reload() { pagination.current = 1; load() }
 function onPage(page) { pagination.current = page; load() }
 function openCreate() {
+  editingId.value = null
   createForm.employmentId = null
   createForm.unitPrice = 0
   createForm.period = []
@@ -140,6 +143,24 @@ function openCreate() {
   if (!activeEmployments.value.length) {
     loadEmployments()
   }
+}
+
+function openEdit(row) {
+  editingId.value = row.id
+  if (!activeEmployments.value.some(e => e.id === row.employmentId)) {
+    activeEmployments.value.unshift({
+      id: row.employmentId,
+      jobName: row.jobName,
+      studentName: row.studentName,
+      salaryStandard: row.unitPrice
+    })
+  }
+  createForm.employmentId = row.employmentId
+  createForm.unitPrice = row.unitPrice
+  createForm.period = [row.periodStart, row.periodEnd]
+  createForm.deductionAmount = Number(row.deductionAmount || 0)
+  createForm.deductionDetail = row.deductionDetail || (Number(row.deductionAmount || 0) > 0 ? '' : '无')
+  createVisible.value = true
 }
 
 async function doCreate() {
@@ -152,8 +173,14 @@ async function doCreate() {
   }
   submitting.value = true
   try {
-    await createSalary(req)
-    ElMessage.success('生成成功')
+    const res = await createSalary(req)
+    if (editingId.value) {
+      const newId = res && res.data ? res.data : editingId.value
+      await submitSalary(newId)
+      ElMessage.success('已保存修改并重新提交审核')
+    } else {
+      ElMessage.success('生成成功')
+    }
     createVisible.value = false
     reload()
   } finally {

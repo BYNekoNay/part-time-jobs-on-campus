@@ -85,6 +85,14 @@ public class DisputeServiceImpl implements DisputeService {
             }
         }
 
+        Long dup = disputeMapper.selectCount(Wrappers.<WorkDispute>lambdaQuery()
+                .eq(WorkDispute::getEmploymentId, request.getEmploymentId())
+                .eq(WorkDispute::getInitiatorType, initiatorType)
+                .eq(WorkDispute::getInitiatorId, initiatorId)
+                .in(WorkDispute::getStatus, "PENDING", "PROCESSING"));
+        if (dup != null && dup > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该雇佣已有你在处理中的纠纷，请勿重复发起");
+        }
         WorkDispute dispute = new WorkDispute();
         dispute.setEmploymentId(request.getEmploymentId());
         dispute.setInitiatorType(initiatorType);
@@ -95,6 +103,17 @@ public class DisputeServiceImpl implements DisputeService {
         dispute.setStatus("PENDING");
         dispute.setDepositFrozen(false);
         disputeMapper.insert(dispute);
+        // 通知对方（被发起方）
+        Employment emp = employmentMapper.selectById(request.getEmploymentId());
+        if (emp != null) {
+            if (ROLE_STUDENT.equals(initiatorType)) {
+                messageService.notifyEmployer(emp.getEmployerId(), "DISPUTE", "收到新纠纷",
+                        "学生对你单位的雇佣发起了纠纷：" + request.getDescription(), dispute.getId());
+            } else {
+                messageService.notifyStudent(emp.getStudentId(), "DISPUTE", "收到新纠纷",
+                        "单位对你发起了纠纷：" + request.getDescription(), dispute.getId());
+            }
+        }
         return dispute.getId();
     }
 
@@ -102,8 +121,17 @@ public class DisputeServiceImpl implements DisputeService {
     @Transactional(rollbackFor = Exception.class)
     public void submitStatement(Long userId, Long disputeId, DisputeStatementRequest request) {
         WorkDispute dispute = requireDispute(disputeId);
-        Long counterId = resolveCounterpartId(dispute);
-        if (!counterId.equals(initiatorIdOfUser(userId))) {
+        if (!"PROCESSING".equals(dispute.getStatus()) && !"PENDING".equals(dispute.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "纠纷已结案，无法再提交说明");
+        }
+        Employment emp = dispute.getEmploymentId() != null ? employmentMapper.selectById(dispute.getEmploymentId()) : null;
+        if (emp == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "纠纷未关联雇佣，无法确定对方");
+        }
+        boolean isCounterpart = ROLE_STUDENT.equals(dispute.getInitiatorType())
+                ? (tryResolveEmployer(userId) != null && tryResolveEmployer(userId).equals(emp.getEmployerId()))
+                : (tryResolveStudent(userId) != null && tryResolveStudent(userId).equals(emp.getStudentId()));
+        if (!isCounterpart) {
             throw new BizException(ResultCode.FORBIDDEN, "仅纠纷对方可提交说明", 403);
         }
         if (StringUtils.hasText(dispute.getPartyStatement())) {
@@ -157,6 +185,19 @@ public class DisputeServiceImpl implements DisputeService {
                 && !"REFUND".equals(request.getResolution()) && !"NORMAL".equals(request.getResolution())) {
             throw new BizException(ResultCode.BAD_REQUEST, "不支持的纠纷处理结论: " + request.getResolution());
         }
+        if ("DEDUCT".equals(request.getResolution())) {
+            if (!Boolean.TRUE.equals(dispute.getDepositFrozen())
+                    || dispute.getFrozenAmount() == null || dispute.getFrozenAmount().signum() <= 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "该纠纷未冻结保证金，无法选择扣款结论，请先受理并冻结保证金");
+            }
+            BigDecimal deductCheck = request.getDeductAmount() != null ? request.getDeductAmount() : request.getRefundAmount();
+            if (deductCheck == null || deductCheck.signum() <= 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "扣款结论必须填写大于 0 的扣款金额");
+            }
+            if (deductCheck.compareTo(dispute.getFrozenAmount()) > 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "扣款金额不能超过冻结金额 " + dispute.getFrozenAmount());
+            }
+        }
         int rows = disputeMapper.update(null, new LambdaUpdateWrapper<WorkDispute>()
                 .eq(WorkDispute::getId, dispute.getId())
                 .eq(WorkDispute::getStatus, "PROCESSING")
@@ -203,7 +244,8 @@ public class DisputeServiceImpl implements DisputeService {
             // 学生/单位可见其发起的纠纷，以及与其参与雇佣相关的纠纷
             List<Long> ownEmps = employmentIdsByIdentity(userId, userType);
             Long selfId = resolveSelfId(userId, userType);
-            wrapper.and(w -> w.eq(WorkDispute::getInitiatorId, selfId)
+            wrapper.and(w -> w.and(own -> own.eq(WorkDispute::getInitiatorType, userType)
+                            .eq(WorkDispute::getInitiatorId, selfId))
                     .or(empIds -> empIds.in(WorkDispute::getEmploymentId, ownEmps)));
         }
         wrapper.eq(StringUtils.hasText(status), WorkDispute::getStatus, status)

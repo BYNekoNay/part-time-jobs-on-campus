@@ -196,10 +196,19 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "报名状态已变化，请刷新后重试");
         }
+        JobPosition job = jobPositionMapper.selectById(application.getJobId());
         if (confirmed) {
             createEmployment(application);
+            if (job != null) {
+                messageService.notifyEmployer(job.getEmployerId(), "APPLICATION", "学生已确认录用",
+                        "有学生已确认接受《" + job.getJobName() + "》的录用，雇佣关系已生效。", applicationId);
+            }
         } else {
             releaseSlot(application.getJobId());
+            if (job != null) {
+                messageService.notifyEmployer(job.getEmployerId(), "APPLICATION", "学生拒绝录用",
+                        "有学生拒绝了《" + job.getJobName() + "》的录用，名额已释放。", applicationId);
+            }
         }
     }
 
@@ -308,6 +317,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                     .eq(Application::getId, application.getId())
                     .eq(Application::getStatus, STATUS_APPEALING)
                     .set(Application::getStatus, approved ? STATUS_PENDING_REVIEW : STATUS_UNIT_REJECTED)
+                    .set(approved, Application::getRejectReason, null)
                     .set(!approved, Application::getRejectReason, application.getRejectReason()));
 
             String jobName = jobNameOf(application.getJobId());
@@ -403,6 +413,14 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .set(Application::getConfirmTime, LocalDateTime.now()));
         if (rows > 0) {
             releaseSlot(application.getJobId());
+            JobPosition job = jobPositionMapper.selectById(application.getJobId());
+            String jobName = job == null ? "岗位" : job.getJobName();
+            messageService.notifyStudent(application.getStudentId(), "APPLICATION", "确认超时",
+                    "《" + jobName + "》的录用确认已超时，报名已自动取消，名额已释放。", application.getId());
+            if (job != null) {
+                messageService.notifyEmployer(job.getEmployerId(), "APPLICATION", "学生确认超时",
+                        "《" + jobName + "》有学生未在 24 小时内确认录用，名额已自动释放。", application.getId());
+            }
         }
     }
 

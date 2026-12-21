@@ -179,7 +179,7 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public void audit(Long userId, JobAuditRequest request) {
-        doAudit(request.getJobId(), request.getAction(), request.getRejectReason());
+        doAudit(userId, request.getJobId(), request.getAction(), request.getRejectReason());
     }
 
     @Override
@@ -187,7 +187,7 @@ public class JobServiceImpl implements JobService {
     public int batchAudit(Long userId, JobBatchAuditRequest request) {
         int count = 0;
         for (Long jobId : request.getJobIds()) {
-            doAudit(jobId, request.getAction(), request.getRejectReason());
+            doAudit(userId, jobId, request.getAction(), request.getRejectReason());
             count++;
         }
         return count;
@@ -245,7 +245,7 @@ public class JobServiceImpl implements JobService {
 
     // ===================== 内部方法 =====================
 
-    private void doAudit(Long jobId, String action, String rejectReason) {
+    private void doAudit(Long userId, Long jobId, String action, String rejectReason) {
         JobPosition job = requireJob(jobId);
         if (!STATUS_PENDING_REVIEW.equals(job.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核岗位可审核");
@@ -271,6 +271,15 @@ public class JobServiceImpl implements JobService {
                 .set(JobPosition::getRejectReason, reason));
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
+        }
+        // 审核驳回退还该岗位保证金
+        if (ACTION_REJECT.equalsIgnoreCase(action)
+                && job.getDepositAmount() != null && job.getDepositAmount().signum() > 0) {
+            depositService.adjust(userId, job.getEmployerId(), "REFUNDED", job.getDepositAmount(),
+                    "JOB_REJECT_" + jobId, "岗位审核驳回退还保证金：" + job.getJobName());
+            jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
+                    .eq(JobPosition::getId, jobId)
+                    .set(JobPosition::getDepositAmount, java.math.BigDecimal.ZERO));
         }
         messageService.notifyEmployer(job.getEmployerId(), "JOB", "岗位审核结果",
                 ACTION_APPROVE.equalsIgnoreCase(action)
@@ -531,3 +540,4 @@ public class JobServiceImpl implements JobService {
         }
     }
 }
+

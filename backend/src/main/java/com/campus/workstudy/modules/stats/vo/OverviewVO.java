@@ -36,5 +36,6 @@ public class OverviewVO {
     private long disputeProcessing;
     private long lowReputationEmployers;
     private long lowReputationStudents;
-    private long pendingBlacklist;
+    /** 信誉分低于 60（拟纳入黑名单）的学生数 */
+    private long lowReputationBelow60;
 }

@@ -24,7 +24,11 @@ scripts/tmp*
 # 密钥与环境配置
 .env
 *.env
+.env.*
 !.env.example
+!.env.*.example
+*.jar
+
 deploy/workstudy.env
 backend/src/main/resources/application-local.yml
 

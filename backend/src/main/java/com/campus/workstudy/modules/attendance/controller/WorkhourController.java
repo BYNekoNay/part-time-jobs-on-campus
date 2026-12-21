@@ -44,7 +44,16 @@ public class WorkhourController {
                 period, date, employmentId, status, page, size));
     }
 
-    @Operation(summary = "单位确认工时")
+    @Operation(summary = "按周期批量确认日工时（周/月视图）")
+    @RequireRole({"EMPLOYER"})
+    @PostMapping("/confirm-period")
+    public Result<Integer> confirmPeriod(@RequestParam Long employmentId,
+                                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+                                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return Result.ok(workhourService.confirmPeriod(UserContext.userId(), employmentId, start, end));
+    }
+
+    @Operation(summary = "单位确认日工时")
     @RequireRole({"EMPLOYER"})
     @PostMapping("/{id}/confirm")
     public Result<Void> confirm(@PathVariable Long id) {

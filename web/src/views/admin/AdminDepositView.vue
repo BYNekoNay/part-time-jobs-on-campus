@@ -136,8 +136,12 @@ const needBiz = computed(() => ['freeze', 'unfreeze', 'deduct'].includes(form.ac
 const typeLabel = (v) => (RECORD_TYPES.find((t) => t.value === v) || { label: v }).label
 
 async function loadConfigs() {
-  const res = await getDepositConfig()
-  configs.value = res.data || []
+  try {
+    const res = await getDepositConfig()
+    configs.value = res.data || []
+  } catch (e) {
+    /* 错误已由拦截器提示 */
+  }
 }
 
 async function loadRecords() {
@@ -150,6 +154,8 @@ async function loadRecords() {
     })
     records.value = res.data.records || []
     total.value = Number(res.data.total)
+  } catch (e) {
+    /* 错误已由拦截器提示 */
   } finally {
     loading.value = false
   }
@@ -172,8 +178,12 @@ async function openAdjust() {
   form.remark = ''
   adjustVisible.value = true
   if (!employers.value.length) {
-    const res = await getEmployers({ page: 1, size: 200 })
-    employers.value = res.data.records || []
+    try {
+      const res = await getEmployers({ page: 1, size: 1000 })
+      employers.value = res.data.records || []
+    } catch (e) {
+      /* 错误已由拦截器提示 */
+    }
   }
 }
 

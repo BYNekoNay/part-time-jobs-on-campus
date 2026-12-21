@@ -13,6 +13,7 @@ import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import com.campus.workstudy.modules.reputation.dto.ArbitrationAuditRequest;
 import com.campus.workstudy.modules.reputation.dto.ArbitrationCreateRequest;
 import com.campus.workstudy.modules.reputation.dto.EvaluationCreateRequest;
@@ -71,6 +72,7 @@ public class ReputationServiceImpl implements ReputationService {
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -139,6 +141,15 @@ public class ReputationServiceImpl implements ReputationService {
         BigDecimal change = reputationDelta(avg);
         applyScoreChange(targetType, targetId, change, CHANGE_EVALUATION, evaluation.getId(),
                 buildChangeReason(evaluatorType, "完成评价"));
+        if (messageService != null) {
+            String title = "收到新评价";
+            String content = "你收到一条新的信誉评价：" + (request.getContent() == null ? "无文字评价" : request.getContent());
+            if ("STUDENT".equals(targetType)) {
+                messageService.notifyStudent(targetId, "REPUTATION", title, content, evaluation.getId());
+            } else {
+                messageService.notifyEmployer(targetId, "REPUTATION", title, content, evaluation.getId());
+            }
+        }
         return evaluation.getId();
     }
 
@@ -172,9 +183,12 @@ public class ReputationServiceImpl implements ReputationService {
     public Page<EvaluationVO> pageEvaluations(Long userId, String userType, String status, Long page, Long size) {
         var wrapper = Wrappers.<WorkReputationEvaluation>lambdaQuery();
         if (ROLE_STUDENT.equals(userType)) {
-            wrapper.eq(WorkReputationEvaluation::getTargetId, tryResolveStudent(userId));
+            // 学生作为被评价方：评价方必须为单位，避免与单位 id 空间重叠串看
+            wrapper.eq(WorkReputationEvaluation::getEvaluatorType, ROLE_EMPLOYER)
+                    .eq(WorkReputationEvaluation::getTargetId, tryResolveStudent(userId));
         } else if (ROLE_EMPLOYER.equals(userType)) {
-            wrapper.eq(WorkReputationEvaluation::getTargetId, tryResolveEmployer(userId));
+            wrapper.eq(WorkReputationEvaluation::getEvaluatorType, ROLE_STUDENT)
+                    .eq(WorkReputationEvaluation::getTargetId, tryResolveEmployer(userId));
         }
         wrapper.eq(StringUtils.hasText(status), WorkReputationEvaluation::getStatus, status)
                 .orderByDesc(WorkReputationEvaluation::getId);
@@ -188,9 +202,11 @@ public class ReputationServiceImpl implements ReputationService {
     public Page<ArbitrationVO> pageArbitrations(Long userId, String userType, String status, Long page, Long size) {
         var wrapper = Wrappers.<WorkArbitration>lambdaQuery();
         if (ROLE_STUDENT.equals(userType)) {
-            wrapper.eq(WorkArbitration::getApplicantId, tryResolveStudent(userId));
+            wrapper.eq(WorkArbitration::getApplicantType, ROLE_STUDENT)
+                    .eq(WorkArbitration::getApplicantId, tryResolveStudent(userId));
         } else if (ROLE_EMPLOYER.equals(userType)) {
-            wrapper.eq(WorkArbitration::getApplicantId, tryResolveEmployer(userId));
+            wrapper.eq(WorkArbitration::getApplicantType, ROLE_EMPLOYER)
+                    .eq(WorkArbitration::getApplicantId, tryResolveEmployer(userId));
         }
         wrapper.eq(StringUtils.hasText(status), WorkArbitration::getStatus, status)
                 .orderByDesc(WorkArbitration::getId);
@@ -209,7 +225,16 @@ public class ReputationServiceImpl implements ReputationService {
     }
 
     @Override
-    public ReputationVO reputationByTarget(String targetType, Long targetId) {
+    public ReputationVO reputationByTarget(Long userId, String userType, String targetType, Long targetId) {
+        if (!ROLE_STUDENT.equals(targetType) && !ROLE_EMPLOYER.equals(targetType)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "不支持的信誉对象类型: " + targetType);
+        }
+        if (!"ADMIN".equals(userType)) {
+            Long ownId = ROLE_STUDENT.equals(userType) ? tryResolveStudent(userId) : tryResolveEmployer(userId);
+            if (!targetType.equals(userType) || ownId == null || !ownId.equals(targetId)) {
+                throw new BizException(ResultCode.FORBIDDEN, "仅可查看本人信誉明细", 403);
+            }
+        }
         return buildReputation(targetType, targetId);
     }
 
@@ -306,6 +331,15 @@ public class ReputationServiceImpl implements ReputationService {
                     .eq(WorkReputationEvaluation::getId, evaluation.getId())
                     .eq(WorkReputationEvaluation::getStatus, EVAL_UNDER_ARBITRATION)
                     .set(WorkReputationEvaluation::getStatus, EVAL_VALID));
+        }
+        if (messageService != null) {
+            String title = "仲裁结果通知";
+            String content = "你提交的信誉仲裁申请" + (approved ? "已通过，相关评价已撤销并修正信誉分。" : "已被驳回。");
+            if (ROLE_STUDENT.equals(arbitration.getApplicantType())) {
+                messageService.notifyStudent(arbitration.getApplicantId(), "ARBITRATION", title, content, arbitration.getId());
+            } else {
+                messageService.notifyEmployer(arbitration.getApplicantId(), "ARBITRATION", title, content, arbitration.getId());
+            }
         }
     }
 

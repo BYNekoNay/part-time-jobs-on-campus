@@ -15,9 +15,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Backend unit tests
+      - name: Backend unit tests & package
         working-directory: backend
-        run: mvn -B -ntp test
+        run: |
+          mvn -B -ntp test
+          mvn -B -ntp package -DskipTests
 
   web:
     runs-on: ubuntu-latest

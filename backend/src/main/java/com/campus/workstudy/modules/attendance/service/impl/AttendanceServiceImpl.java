@@ -11,8 +11,10 @@ import com.campus.workstudy.modules.attendance.dto.AttendanceCorrectRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckInRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckOutRequest;
 import com.campus.workstudy.modules.attendance.entity.WorkAttendance;
+import com.campus.workstudy.modules.attendance.entity.WorkLeaveRequest;
 import com.campus.workstudy.modules.attendance.entity.WorkWorkhour;
 import com.campus.workstudy.modules.attendance.mapper.WorkAttendanceMapper;
+import com.campus.workstudy.modules.attendance.mapper.WorkLeaveRequestMapper;
 import com.campus.workstudy.modules.attendance.mapper.WorkWorkhourMapper;
 import com.campus.workstudy.modules.attendance.service.AttendanceService;
 import com.campus.workstudy.modules.attendance.vo.AttendanceVO;
@@ -53,6 +55,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private static final Set<String> CORRECTABLE = Set.of("NORMAL", "LATE", "EARLY_LEAVE", "ABSENT", "LEAVE_APPROVED");
 
     private final WorkAttendanceMapper attendanceMapper;
+    private final WorkLeaveRequestMapper leaveRequestMapper;
     private final WorkWorkhourMapper workhourMapper;
     private final EmploymentMapper employmentMapper;
     private final JobPositionMapper jobPositionMapper;
@@ -67,6 +70,25 @@ public class AttendanceServiceImpl implements AttendanceService {
         Employment employment = requireActiveEmployment(request.getEmploymentId());
         requireStudentOfEmployment(studentId, employment);
         LocalDate today = LocalDate.now();
+
+        // 当日已批准请假则不可签到
+        Long onLeave = leaveRequestMapper.selectCount(Wrappers.<WorkLeaveRequest>lambdaQuery()
+                .eq(WorkLeaveRequest::getEmploymentId, employment.getId())
+                .eq(WorkLeaveRequest::getStatus, "APPROVED")
+                .le(WorkLeaveRequest::getStartTime, today.atTime(23, 59, 59))
+                .ge(WorkLeaveRequest::getEndTime, today.atStartOfDay()));
+        if (onLeave != null && onLeave > 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "今日已批准请假，无需签到");
+        }
+        // 同一学生其他岗位存在未签退记录时禁止再签到
+        Long unclosed = attendanceMapper.selectCount(Wrappers.<WorkAttendance>lambdaQuery()
+                .eq(WorkAttendance::getStudentId, studentId)
+                .ne(WorkAttendance::getEmploymentId, employment.getId())
+                .isNotNull(WorkAttendance::getCheckInTime)
+                .isNull(WorkAttendance::getCheckOutTime));
+        if (unclosed != null && unclosed > 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "存在其他岗位未签退的考勤记录，请先签退");
+        }
 
         WorkAttendance existing = attendanceMapper.selectOne(Wrappers.<WorkAttendance>lambdaQuery()
                 .eq(WorkAttendance::getEmploymentId, employment.getId())
@@ -152,7 +174,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     @Override
-    public Page<AttendanceVO> page(Long userId, String userType, Long employmentId,
+    public Page<AttendanceVO> page(Long userId, String userType, Long employmentId, String status,
                                    LocalDate startDate, LocalDate endDate, Long page, Long size) {
         var wrapper = Wrappers.<WorkAttendance>lambdaQuery();
         if (ROLE_STUDENT.equals(userType)) {
@@ -165,6 +187,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             wrapper.in(WorkAttendance::getEmploymentId, empIds);
         }
         wrapper.eq(employmentId != null, WorkAttendance::getEmploymentId, employmentId)
+                .eq(StringUtils.hasText(status), WorkAttendance::getStatus, status)
                 .ge(startDate != null, WorkAttendance::getWorkDate, startDate)
                 .le(endDate != null, WorkAttendance::getWorkDate, endDate)
                 .orderByDesc(WorkAttendance::getWorkDate)
@@ -266,7 +289,12 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (from == null || to == null) {
             return BigDecimal.ZERO;
         }
+        if (!to.isAfter(from)) {
+            return BigDecimal.ZERO;
+        }
         double hours = Duration.between(from, to).toMinutes() / 60.0;
+        // 单日工时上限 24 小时，防止跨夜未签退刷高工时
+        hours = Math.min(hours, 24.0);
         return BigDecimal.valueOf(hours).setScale(2, RoundingMode.HALF_UP);
     }
 

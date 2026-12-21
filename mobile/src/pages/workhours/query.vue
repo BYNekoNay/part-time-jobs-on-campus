@@ -16,7 +16,7 @@
     <view v-if="loading" class="loading"><text class="loading-text">加载中...</text></view>
     <EmptyState v-else-if="list.length === 0" text="暂无工时记录" />
     <view v-else class="wh-list">
-      <view v-for="row in list" :key="row.id" class="wh-card">
+      <view v-for="row in list" :key="row.id || `${row.employmentId}-${row.periodStart}-${row.periodEnd}`" class="wh-card">
         <view class="wh-head">
           <text class="wh-job">{{ row.jobName }}</text>
           <text class="wh-tag" :class="'tag-' + whStatus(row.confirmStatus)">{{ whStatus(row.confirmStatus) }}</text>
@@ -36,8 +36,11 @@
             <text class="wh-value">¥{{ fmt(row.unitPrice) }}</text>
           </view>
         </view>
-        <view v-if="row.confirmStatus !== 'DISPUTING'" class="wh-foot" @click="openAppeal(row)">
+        <view v-if="row.confirmStatus === 'CONFIRMED' && period === 'DAY' && row.id" class="wh-foot" @click="openAppeal(row)">
           <text class="wh-appeal">工时不符？去申诉</text>
+        </view>
+        <view v-else-if="row.confirmStatus === 'CONFIRMED'" class="wh-foot">
+          <text class="wh-appeal muted">周/月为汇总行，请切换到「日」视图选择具体某天申诉</text>
         </view>
       </view>
     </view>
@@ -115,7 +118,7 @@ const periodOptions = [
   { value: 'MONTH', label: '月' }
 ]
 
-const period = ref('WEEK')
+const period = ref('DAY')
 const list = ref([])
 const appeals = ref([])
 const loading = ref(false)
@@ -170,6 +173,12 @@ function openAppeal(row) {
 async function submitAppeal() {
   if (!appealForm.reason.trim()) {
     return uni.showToast({ title: '请填写申诉理由', icon: 'none' })
+  }
+  if (appealForm.expectedHours !== '' && appealForm.expectedHours != null) {
+    const h = Number(appealForm.expectedHours)
+    if (Number.isNaN(h) || h < 0 || h > 24) {
+      return uni.showToast({ title: '期望工时须在 0~24 小时内', icon: 'none' })
+    }
   }
   submitting.value = true
   try {
@@ -256,6 +265,7 @@ onShow(() => {
 .wh-value { display: block; margin-top: 6rpx; font-size: 26rpx; color: $ink; font-variant-numeric: tabular-nums; }
 .wh-value.hl { color: $primary-deep; font-weight: 600; }
 .wh-foot { margin-top: 14rpx; text-align: right; }
+.wh-appeal.muted { color: $info; font-size: 22rpx; }
 .wh-appeal { font-size: 24rpx; color: $danger; }
 
 .section-title-row { margin: 32rpx 4rpx 16rpx; }

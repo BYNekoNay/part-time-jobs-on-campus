@@ -6,8 +6,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 一、账号权限组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `sys_user`;
-CREATE TABLE `sys_user` (
+CREATE TABLE IF NOT EXISTS `sys_user` (
   `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   `username`        VARCHAR(50)  NOT NULL COMMENT '登录名（学号/单位账号/管理员账号）',
   `password`        VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文',
@@ -28,8 +27,7 @@ CREATE TABLE `sys_user` (
   KEY `idx_user_type` (`user_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='统一账号表';
 
-DROP TABLE IF EXISTS `sys_role`;
-CREATE TABLE `sys_role` (
+CREATE TABLE IF NOT EXISTS `sys_role` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `role_code`   VARCHAR(30) NOT NULL COMMENT '角色编码：STUDENT/EMPLOYER/ADMIN',
   `role_name`   VARCHAR(50) NOT NULL COMMENT '角色名称',
@@ -42,8 +40,7 @@ CREATE TABLE `sys_role` (
   UNIQUE KEY `uk_role_code` (`role_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色表';
 
-DROP TABLE IF EXISTS `sys_user_role`;
-CREATE TABLE `sys_user_role` (
+CREATE TABLE IF NOT EXISTS `sys_user_role` (
   `id`          BIGINT     NOT NULL AUTO_INCREMENT,
   `user_id`     BIGINT     NOT NULL COMMENT '用户 id',
   `role_id`     BIGINT     NOT NULL COMMENT '角色 id',
@@ -57,8 +54,7 @@ CREATE TABLE `sys_user_role` (
   KEY `idx_role_id` (`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户-角色关联表';
 
-DROP TABLE IF EXISTS `sys_permission`;
-CREATE TABLE `sys_permission` (
+CREATE TABLE IF NOT EXISTS `sys_permission` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT,
   `perm_code`   VARCHAR(50) NOT NULL COMMENT '权限点编码，如 job:audit',
   `perm_name`   VARCHAR(50) NOT NULL COMMENT '权限点名称',
@@ -72,8 +68,7 @@ CREATE TABLE `sys_permission` (
   UNIQUE KEY `uk_perm_code` (`perm_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='权限点表';
 
-DROP TABLE IF EXISTS `sys_role_permission`;
-CREATE TABLE `sys_role_permission` (
+CREATE TABLE IF NOT EXISTS `sys_role_permission` (
   `id`            BIGINT     NOT NULL AUTO_INCREMENT,
   `role_id`       BIGINT     NOT NULL COMMENT '角色 id',
   `permission_id` BIGINT     NOT NULL COMMENT '权限点 id',
@@ -86,8 +81,7 @@ CREATE TABLE `sys_role_permission` (
   UNIQUE KEY `uk_role_perm` (`role_id`, `permission_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色-权限关联表';
 
-DROP TABLE IF EXISTS `sys_dict`;
-CREATE TABLE `sys_dict` (
+CREATE TABLE IF NOT EXISTS `sys_dict` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT,
   `dict_type`   VARCHAR(50) NOT NULL COMMENT '字典类型（状态/岗位类型/结算方式等）',
   `dict_key`    VARCHAR(50) NOT NULL COMMENT '字典键（枚举值）',
@@ -102,8 +96,7 @@ CREATE TABLE `sys_dict` (
   UNIQUE KEY `uk_type_key` (`dict_type`, `dict_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据字典表';
 
-DROP TABLE IF EXISTS `sys_config`;
-CREATE TABLE `sys_config` (
+CREATE TABLE IF NOT EXISTS `sys_config` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT,
   `config_key`   VARCHAR(50)  NOT NULL COMMENT '参数键',
   `config_value` VARCHAR(200) NOT NULL COMMENT '参数值',
@@ -117,8 +110,7 @@ CREATE TABLE `sys_config` (
   UNIQUE KEY `uk_config_key` (`config_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统参数表';
 
-DROP TABLE IF EXISTS `sys_operation_log`;
-CREATE TABLE `sys_operation_log` (
+CREATE TABLE IF NOT EXISTS `sys_operation_log` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT,
   `user_id`     BIGINT       NOT NULL COMMENT '操作人',
   `username`    VARCHAR(50)  DEFAULT NULL COMMENT '操作人账号快照',
@@ -138,8 +130,7 @@ CREATE TABLE `sys_operation_log` (
   KEY `idx_create_time` (`create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='操作留痕日志表';
 
-DROP TABLE IF EXISTS `sys_attachment`;
-CREATE TABLE `sys_attachment` (
+CREATE TABLE IF NOT EXISTS `sys_attachment` (
   `id`          BIGINT       NOT NULL AUTO_INCREMENT,
   `biz_type`    VARCHAR(30)  NOT NULL COMMENT '业务类型：RESUME/QUALIFICATION/DISPUTE_MATERIAL/ARBITRATION_MATERIAL/SALARY_VOUCHER/MEDIATION_CERT/OTHER',
   `biz_id`      BIGINT       DEFAULT NULL COMMENT '业务 id',
@@ -160,8 +151,7 @@ CREATE TABLE `sys_attachment` (
 -- 二、通知消息组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `sys_notice`;
-CREATE TABLE `sys_notice` (
+CREATE TABLE IF NOT EXISTS `sys_notice` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT,
   `title`        VARCHAR(200) NOT NULL COMMENT '标题',
   `content`      TEXT         NOT NULL COMMENT '内容',
@@ -179,8 +169,7 @@ CREATE TABLE `sys_notice` (
   KEY `idx_publish_time` (`publish_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告表';
 
-DROP TABLE IF EXISTS `sys_message`;
-CREATE TABLE `sys_message` (
+CREATE TABLE IF NOT EXISTS `sys_message` (
   `id`          BIGINT        NOT NULL AUTO_INCREMENT,
   `receiver_id` BIGINT        NOT NULL COMMENT '接收人',
   `msg_type`    VARCHAR(30)   NOT NULL COMMENT '类型：APPLICATION_REVIEW/CONFIRM_REMIND/ATTENDANCE_REMIND/SALARY/DISPUTE/ARBITRATION/NOTICE/CHAT',
@@ -203,8 +192,7 @@ CREATE TABLE `sys_message` (
 -- 三、档案组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `student_profile`;
-CREATE TABLE `student_profile` (
+CREATE TABLE IF NOT EXISTS `student_profile` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT,
   `user_id`           BIGINT       NOT NULL COMMENT '关联 sys_user',
   `student_no`        VARCHAR(30)  NOT NULL COMMENT '学号',
@@ -229,8 +217,7 @@ CREATE TABLE `student_profile` (
   KEY `idx_college_major` (`college`, `major`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='学生扩展档案表';
 
-DROP TABLE IF EXISTS `employer_profile`;
-CREATE TABLE `employer_profile` (
+CREATE TABLE IF NOT EXISTS `employer_profile` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT,
   `user_id`           BIGINT       NOT NULL COMMENT '关联 sys_user',
   `unit_name`         VARCHAR(100) NOT NULL COMMENT '单位名称',
@@ -259,8 +246,7 @@ CREATE TABLE `employer_profile` (
 -- 四、岗位组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_job_category`;
-CREATE TABLE `work_job_category` (
+CREATE TABLE IF NOT EXISTS `work_job_category` (
   `id`            BIGINT      NOT NULL AUTO_INCREMENT,
   `category_name` VARCHAR(50) NOT NULL COMMENT '分类名',
   `sort_no`       INT         DEFAULT NULL COMMENT '排序',
@@ -273,8 +259,7 @@ CREATE TABLE `work_job_category` (
   UNIQUE KEY `uk_category_name` (`category_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='岗位分类表';
 
-DROP TABLE IF EXISTS `work_job_position`;
-CREATE TABLE `work_job_position` (
+CREATE TABLE IF NOT EXISTS `work_job_position` (
   `id`               BIGINT        NOT NULL AUTO_INCREMENT,
   `employer_id`      BIGINT        NOT NULL COMMENT '单位档案 id',
   `category_id`      BIGINT        NOT NULL COMMENT '岗位分类 id（必填，用于推荐）',
@@ -310,8 +295,7 @@ CREATE TABLE `work_job_position` (
   KEY `idx_salary_standard` (`salary_standard`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='岗位表';
 
-DROP TABLE IF EXISTS `work_job_favorite`;
-CREATE TABLE `work_job_favorite` (
+CREATE TABLE IF NOT EXISTS `work_job_favorite` (
   `id`          BIGINT     NOT NULL AUTO_INCREMENT,
   `student_id`  BIGINT     NOT NULL COMMENT '学生档案 id',
   `job_id`      BIGINT     NOT NULL COMMENT '岗位 id',
@@ -324,8 +308,7 @@ CREATE TABLE `work_job_favorite` (
   UNIQUE KEY `uk_student_job` (`student_id`, `job_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='岗位收藏表';
 
-DROP TABLE IF EXISTS `work_job_subscription`;
-CREATE TABLE `work_job_subscription` (
+CREATE TABLE IF NOT EXISTS `work_job_subscription` (
   `id`            BIGINT      NOT NULL AUTO_INCREMENT,
   `student_id`    BIGINT      NOT NULL COMMENT '学生档案 id',
   `sub_type`      VARCHAR(20) NOT NULL COMMENT 'CATEGORY（岗位类型）/EMPLOYER（单位）',
@@ -344,8 +327,7 @@ CREATE TABLE `work_job_subscription` (
 -- 五、报名组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_application`;
-CREATE TABLE `work_application` (
+CREATE TABLE IF NOT EXISTS `work_application` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT,
   `job_id`            BIGINT       NOT NULL COMMENT '岗位 id',
   `student_id`        BIGINT       NOT NULL COMMENT '学生档案 id',
@@ -353,7 +335,7 @@ CREATE TABLE `work_application` (
   `apply_reason`      VARCHAR(500) DEFAULT NULL COMMENT '报名理由',
   `personal_strengths` VARCHAR(500) DEFAULT NULL COMMENT '个人特长',
   `free_time`         VARCHAR(200) DEFAULT NULL COMMENT '报名时空闲时间',
-  `status`            VARCHAR(30)  NOT NULL DEFAULT 'PENDING_REVIEW' COMMENT 'PENDING_REVIEW/UNIT_APPROVED/UNIT_REJECTED/AWAIT_STUDENT_CONFIRM/ACTIVE/CANCELLED/APPEALING',
+  `status`            VARCHAR(30)  NOT NULL DEFAULT 'PENDING_REVIEW' COMMENT 'PENDING_REVIEW/UNIT_REJECTED/AWAIT_STUDENT_CONFIRM/ACTIVE/CANCELLED/APPEALING',
   `reject_reason`     VARCHAR(500) DEFAULT NULL COMMENT '单位拒绝原因（拒绝必填）',
   `confirm_deadline`  DATETIME     DEFAULT NULL COMMENT '学生确认截止时间',
   `confirm_time`      DATETIME     DEFAULT NULL COMMENT '学生确认/拒绝时间',
@@ -372,8 +354,7 @@ CREATE TABLE `work_application` (
   UNIQUE KEY `uk_active_application` (`active_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='岗位报名表';
 
-DROP TABLE IF EXISTS `work_application_appeal`;
-CREATE TABLE `work_application_appeal` (
+CREATE TABLE IF NOT EXISTS `work_application_appeal` (
   `id`               BIGINT       NOT NULL AUTO_INCREMENT,
   `application_id`   BIGINT       NOT NULL COMMENT '报名 id',
   `student_id`       BIGINT       NOT NULL COMMENT '学生 id',
@@ -395,8 +376,7 @@ CREATE TABLE `work_application_appeal` (
 -- 六、雇佣组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_employment`;
-CREATE TABLE `work_employment` (
+CREATE TABLE IF NOT EXISTS `work_employment` (
   `id`              BIGINT        NOT NULL AUTO_INCREMENT,
   `application_id`  BIGINT        NOT NULL COMMENT '来源报名 id',
   `job_id`          BIGINT        NOT NULL COMMENT '岗位 id',
@@ -421,8 +401,7 @@ CREATE TABLE `work_employment` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='雇佣记录表';
 
-DROP TABLE IF EXISTS `work_employment_exit`;
-CREATE TABLE `work_employment_exit` (
+CREATE TABLE IF NOT EXISTS `work_employment_exit` (
   `id`                BIGINT       NOT NULL AUTO_INCREMENT,
   `employment_id`     BIGINT       NOT NULL COMMENT '雇佣记录 id',
   `student_id`        BIGINT       NOT NULL COMMENT '学生 id',
@@ -447,8 +426,7 @@ CREATE TABLE `work_employment_exit` (
 -- 七、考勤工时组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_attendance`;
-CREATE TABLE `work_attendance` (
+CREATE TABLE IF NOT EXISTS `work_attendance` (
   `id`              BIGINT       NOT NULL AUTO_INCREMENT,
   `employment_id`   BIGINT       NOT NULL COMMENT '雇佣记录 id',
   `student_id`      BIGINT       NOT NULL COMMENT '学生 id',
@@ -469,8 +447,7 @@ CREATE TABLE `work_attendance` (
   KEY `idx_student_id` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='考勤表';
 
-DROP TABLE IF EXISTS `work_leave_request`;
-CREATE TABLE `work_leave_request` (
+CREATE TABLE IF NOT EXISTS `work_leave_request` (
   `id`             BIGINT       NOT NULL AUTO_INCREMENT,
   `employment_id`  BIGINT       NOT NULL COMMENT '雇佣记录 id',
   `student_id`     BIGINT       NOT NULL COMMENT '学生 id',
@@ -490,8 +467,7 @@ CREATE TABLE `work_leave_request` (
   KEY `idx_student_id` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='请假表';
 
-DROP TABLE IF EXISTS `work_workhour`;
-CREATE TABLE `work_workhour` (
+CREATE TABLE IF NOT EXISTS `work_workhour` (
   `id`             BIGINT        NOT NULL AUTO_INCREMENT,
   `employment_id`  BIGINT        NOT NULL COMMENT '雇佣记录 id',
   `student_id`     BIGINT        NOT NULL COMMENT '学生 id',
@@ -512,8 +488,7 @@ CREATE TABLE `work_workhour` (
   KEY `idx_student_id` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工时记录表';
 
-DROP TABLE IF EXISTS `work_workhour_appeal`;
-CREATE TABLE `work_workhour_appeal` (
+CREATE TABLE IF NOT EXISTS `work_workhour_appeal` (
   `id`             BIGINT        NOT NULL AUTO_INCREMENT,
   `workhour_id`    BIGINT        NOT NULL COMMENT '工时记录 id',
   `student_id`     BIGINT        NOT NULL COMMENT '学生 id',
@@ -535,8 +510,7 @@ CREATE TABLE `work_workhour_appeal` (
 -- 八、工资组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_salary_settlement`;
-CREATE TABLE `work_salary_settlement` (
+CREATE TABLE IF NOT EXISTS `work_salary_settlement` (
   `id`               BIGINT        NOT NULL AUTO_INCREMENT,
   `employment_id`    BIGINT        NOT NULL COMMENT '雇佣记录 id',
   `student_id`       BIGINT        NOT NULL COMMENT '学生 id',
@@ -552,6 +526,8 @@ CREATE TABLE `work_salary_settlement` (
   `deduction_detail` VARCHAR(500)  DEFAULT NULL COMMENT '扣除项明细',
   `status`           VARCHAR(20)   NOT NULL DEFAULT 'PENDING_SUBMIT' COMMENT 'PENDING_SUBMIT/PENDING_ADMIN_REVIEW/APPROVED/PAID/DISPUTING',
   `voucher_id`       BIGINT        DEFAULT NULL COMMENT '发放凭证附件 id',
+  `paid_amount`      DECIMAL(12,2) DEFAULT NULL COMMENT '已累计发放金额（申诉通过重算时抵扣）',
+  `pay_time`         DATETIME      DEFAULT NULL COMMENT '实际发放时间',
   `confirm_status`   VARCHAR(20)   NOT NULL DEFAULT 'UNCONFIRMED' COMMENT 'UNCONFIRMED/CONFIRMED/DISPUTING',
   `audit_time`       DATETIME      DEFAULT NULL COMMENT '管理员审核时间',
   `create_by`        BIGINT        DEFAULT NULL,
@@ -566,8 +542,7 @@ CREATE TABLE `work_salary_settlement` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='工资结算单表';
 
-DROP TABLE IF EXISTS `work_salary_appeal`;
-CREATE TABLE `work_salary_appeal` (
+CREATE TABLE IF NOT EXISTS `work_salary_appeal` (
   `id`            BIGINT       NOT NULL AUTO_INCREMENT,
   `settlement_id` BIGINT       NOT NULL COMMENT '结算单 id',
   `student_id`    BIGINT       NOT NULL COMMENT '学生 id',
@@ -575,6 +550,7 @@ CREATE TABLE `work_salary_appeal` (
   `reason`        VARCHAR(500) NOT NULL COMMENT '申诉理由',
   `status`        VARCHAR(20)  NOT NULL DEFAULT 'PENDING_REVIEW' COMMENT 'PENDING_REVIEW/APPROVED/REJECTED',
   `admin_remark`  VARCHAR(500) DEFAULT NULL COMMENT '处理说明',
+  `prev_status`   VARCHAR(20)  DEFAULT NULL COMMENT '申诉前结算单状态（APPROVED/PAID）',
   `create_by`     BIGINT       DEFAULT NULL,
   `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_by`     BIGINT       DEFAULT NULL,
@@ -589,8 +565,7 @@ CREATE TABLE `work_salary_appeal` (
 -- 九、保证金组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_deposit_config`;
-CREATE TABLE `work_deposit_config` (
+CREATE TABLE IF NOT EXISTS `work_deposit_config` (
   `id`               BIGINT       NOT NULL AUTO_INCREMENT,
   `reputation_level` VARCHAR(10)  NOT NULL COMMENT '单位信誉等级：S/A/B/C',
   `ratio`            DECIMAL(5,2) NOT NULL COMMENT '比例（如 10.00 = 10%）',
@@ -604,12 +579,11 @@ CREATE TABLE `work_deposit_config` (
   UNIQUE KEY `uk_level` (`reputation_level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='保证金比例配置表';
 
-DROP TABLE IF EXISTS `work_deposit_record`;
-CREATE TABLE `work_deposit_record` (
+CREATE TABLE IF NOT EXISTS `work_deposit_record` (
   `id`          BIGINT        NOT NULL AUTO_INCREMENT,
   `employer_id` BIGINT        NOT NULL COMMENT '单位 id',
   `job_id`      BIGINT        DEFAULT NULL COMMENT '关联岗位',
-  `record_type` VARCHAR(20)   NOT NULL COMMENT 'PAID/FROZEN/UNFROZEN/DEDUCTED/REFUNDED',
+  `record_type` VARCHAR(20)   NOT NULL COMMENT 'PAID/RECHARGE/FROZEN/UNFROZEN/DEDUCTED/REFUNDED',
   `amount`      DECIMAL(12,2) NOT NULL COMMENT '金额',
   `balance`           DECIMAL(12,2) NOT NULL COMMENT '操作后可用余额（兼容字段）',
   `available_balance` DECIMAL(12,2) DEFAULT NULL COMMENT '操作后可用余额',
@@ -633,8 +607,7 @@ CREATE TABLE `work_deposit_record` (
 -- 十、信誉组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_reputation_score`;
-CREATE TABLE `work_reputation_score` (
+CREATE TABLE IF NOT EXISTS `work_reputation_score` (
   `id`           BIGINT        NOT NULL AUTO_INCREMENT,
   `target_type`  VARCHAR(20)   NOT NULL COMMENT 'STUDENT/EMPLOYER',
   `target_id`    BIGINT        NOT NULL COMMENT '学生档案 id 或单位档案 id',
@@ -652,8 +625,7 @@ CREATE TABLE `work_reputation_score` (
   KEY `idx_target` (`target_type`, `target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='信誉分变动表';
 
-DROP TABLE IF EXISTS `work_reputation_evaluation`;
-CREATE TABLE `work_reputation_evaluation` (
+CREATE TABLE IF NOT EXISTS `work_reputation_evaluation` (
   `id`                 BIGINT       NOT NULL AUTO_INCREMENT,
   `employment_id`      BIGINT       NOT NULL COMMENT '雇佣记录 id',
   `evaluator_type`     VARCHAR(20)  NOT NULL COMMENT 'STUDENT/EMPLOYER（评价方）',
@@ -681,8 +653,7 @@ CREATE TABLE `work_reputation_evaluation` (
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='双向评价表';
 
-DROP TABLE IF EXISTS `work_arbitration`;
-CREATE TABLE `work_arbitration` (
+CREATE TABLE IF NOT EXISTS `work_arbitration` (
   `id`             BIGINT       NOT NULL AUTO_INCREMENT,
   `evaluation_id`  BIGINT       NOT NULL COMMENT '被仲裁评价 id',
   `applicant_type` VARCHAR(20)  NOT NULL COMMENT 'STUDENT/EMPLOYER',
@@ -703,8 +674,7 @@ CREATE TABLE `work_arbitration` (
   KEY `idx_applicant` (`applicant_type`, `applicant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='仲裁申请表';
 
-DROP TABLE IF EXISTS `work_blacklist`;
-CREATE TABLE `work_blacklist` (
+CREATE TABLE IF NOT EXISTS `work_blacklist` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT,
   `target_type`  VARCHAR(20)  NOT NULL COMMENT 'STUDENT/EMPLOYER',
   `target_id`    BIGINT       NOT NULL COMMENT '目标 id',
@@ -726,8 +696,7 @@ CREATE TABLE `work_blacklist` (
 -- 十一、纠纷组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_dispute`;
-CREATE TABLE `work_dispute` (
+CREATE TABLE IF NOT EXISTS `work_dispute` (
   `id`              BIGINT       NOT NULL AUTO_INCREMENT,
   `employment_id`   BIGINT       DEFAULT NULL COMMENT '关联雇佣',
   `initiator_type`  VARCHAR(20)  NOT NULL COMMENT 'STUDENT/EMPLOYER',
@@ -757,8 +726,7 @@ CREATE TABLE `work_dispute` (
 -- 十二、推荐组
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_recommend_pref`;
-CREATE TABLE `work_recommend_pref` (
+CREATE TABLE IF NOT EXISTS `work_recommend_pref` (
   `id`                 BIGINT       NOT NULL AUTO_INCREMENT,
   `student_id`         BIGINT       NOT NULL COMMENT '学生档案 id',
   `hobbies`            VARCHAR(200) DEFAULT NULL COMMENT '兴趣爱好标签',
@@ -778,8 +746,7 @@ CREATE TABLE `work_recommend_pref` (
 -- 十三、沟通组（P1）
 -- ---------------------------------------------------------------------
 
-DROP TABLE IF EXISTS `work_chat`;
-CREATE TABLE `work_chat` (
+CREATE TABLE IF NOT EXISTS `work_chat` (
   `id`             BIGINT        NOT NULL AUTO_INCREMENT,
   `employment_id`  BIGINT        DEFAULT NULL COMMENT '关联雇佣（可空）',
   `application_id` BIGINT        DEFAULT NULL COMMENT '关联报名（可空）',

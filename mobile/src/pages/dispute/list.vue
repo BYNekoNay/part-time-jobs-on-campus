@@ -38,7 +38,7 @@
           </view>
           <view v-if="row.resolution" class="dp-block">
             <text class="dp-block-label">处理结论</text>
-            <text class="dp-block-text">{{ row.resolution }}</text>
+            <text class="dp-block-text">{{ disputeResolutionLabel(row.resolution) }}</text>
           </view>
           <view
             v-if="canStatement(row)"
@@ -123,7 +123,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import { listDisputes, createDispute, submitStatement } from '@/api/dispute'
 import { getEmployments } from '@/api/employment'
 import { getUserInfo } from '@/utils/auth'
-import { disputeStatus, disputeTypeLabel, fmtTime } from '@/utils/dict'
+import { disputeStatus, disputeTypeLabel, fmtTime, disputeResolutionLabel } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const DISPUTE_TYPES = [
   { value: 'WAGE_ARREARS', label: '工资拖欠' },
@@ -252,6 +253,7 @@ async function doSubmitStatement() {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/dispute/list')) return
   load(true)
 })
 </script>

@@ -106,8 +106,39 @@ public class WorkhourServiceImpl implements WorkhourService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public int confirmPeriod(Long userId, Long employmentId, LocalDate start, LocalDate end) {
+        if (employmentId == null || start == null || end == null || end.isBefore(start)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "雇佣记录与日期范围不能为空，且结束日期不能早于开始日期");
+        }
+        Long employerId = resolveEmployerId(userId);
+        Employment employment = employmentMapper.selectById(employmentId);
+        if (employment == null || !employment.getEmployerId().equals(employerId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权确认他人单位的工时", 403);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int rows = workhourMapper.update(null, new LambdaUpdateWrapper<WorkWorkhour>()
+                .eq(WorkWorkhour::getEmploymentId, employmentId)
+                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
+                .ge(WorkWorkhour::getPeriodStart, start)
+                .le(WorkWorkhour::getPeriodEnd, end)
+                .eq(WorkWorkhour::getConfirmStatus, PENDING)
+                .set(WorkWorkhour::getConfirmStatus, CONFIRMED)
+                .set(WorkWorkhour::getConfirmedBy, userId)
+                .set(WorkWorkhour::getConfirmTime, now));
+        if (rows > 0) {
+            messageService.notifyStudent(employment.getStudentId(), "WORKHOUR", "工时已批量确认",
+                    "你在 " + start + " 至 " + end + " 期间的 " + rows + " 天日工时已被单位确认。", employmentId);
+        }
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long appeal(Long userId, Long workhourId, WorkhourAppealRequest request) {
         WorkWorkhour wh = requireWorkhour(workhourId);
+        if (!PERIOD_DAY.equals(wh.getStatPeriod())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "仅可按日工时记录发起申诉");
+        }
         Long studentId = resolveStudentId(userId);
         if (!wh.getStudentId().equals(studentId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权申诉他人工时", 403);
@@ -128,6 +159,9 @@ public class WorkhourServiceImpl implements WorkhourService {
         }
         if (request.getExpectedHours() != null && request.getExpectedHours().signum() < 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "期望工时不能为负");
+        }
+        if (request.getExpectedHours() != null && request.getExpectedHours().compareTo(new BigDecimal("24")) > 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "单日期望工时不能超过 24 小时");
         }
         WorkWorkhourAppeal appeal = new WorkWorkhourAppeal();
         appeal.setWorkhourId(workhourId);
@@ -256,8 +290,9 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (employmentId != null && empIds != null && !empIds.contains(employmentId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权查看该雇佣记录的工时", 403);
         }
-        if (employmentId != null && empIds == null) {
-            empIds = Set.of(employmentId); // 仅管理员可按任意雇佣记录筛选
+        if (employmentId != null) {
+            // 指定雇佣记录时收窄为单值（管理员亦可按任意雇佣筛选）
+            return Set.of(employmentId);
         }
         return empIds;
     }
@@ -283,7 +318,8 @@ public class WorkhourServiceImpl implements WorkhourService {
         for (Map.Entry<Long, List<WorkWorkhour>> entry : grouped.entrySet()) {
             List<WorkWorkhour> rows = entry.getValue();
             WorkWorkhour agg = new WorkWorkhour();
-            agg.setId(rows.get(0).getId());
+            // 聚合行不对应单条日工时记录，id 置空，避免前端误用首日 id 确认/申诉
+            agg.setId(null);
             agg.setEmploymentId(entry.getKey());
             agg.setStudentId(rows.get(0).getStudentId());
             agg.setStatPeriod(period);

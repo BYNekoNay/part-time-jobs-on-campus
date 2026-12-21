@@ -9,7 +9,7 @@ public interface LeaveService {
 
     Long create(Long userId, LeaveCreateRequest request);
 
-    Page<LeaveVO> page(Long userId, String userType, Long page, Long size);
+    Page<LeaveVO> page(Long userId, String userType, String status, Long page, Long size);
 
     void audit(Long userId, LeaveAuditRequest request);
 }

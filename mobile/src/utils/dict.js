@@ -7,7 +7,6 @@ export const JOB_STATUS = {
 
 export const APPLICATION_STATUS = {
   PENDING_REVIEW: '待审核',
-  UNIT_APPROVED: '单位已同意',
   AWAIT_STUDENT_CONFIRM: '待确认录用',
   ACTIVE: '已录用',
   UNIT_REJECTED: '已被拒绝',
@@ -109,6 +108,14 @@ export const DISPUTE_TYPE = {
   OTHER: '其他'
 }
 
+export const DISPUTE_RESOLUTION = {
+  DEDUCT: '扣除保证金',
+  UNFREEZE: '解冻保证金',
+  REFUND: '退还保证金',
+  NORMAL: '其他处理'
+}
+const RESOLUTION_ALIAS = { UNFROZEN: 'UNFREEZE', OTHER: 'NORMAL' }
+
 const dict = (map, key) => map[key] || key || '-'
 
 export const jobStatus = (s) => dict(JOB_STATUS, s)
@@ -128,6 +135,7 @@ export const evaluationStatus = (s) => dict(EVALUATION_STATUS, s)
 export const arbitrationStatus = (s) => dict(ARBITRATION_STATUS, s)
 export const disputeStatus = (s) => dict(DISPUTE_STATUS, s)
 export const disputeTypeLabel = (s) => dict(DISPUTE_TYPE, s)
+export const disputeResolutionLabel = (s) => dict(DISPUTE_RESOLUTION, RESOLUTION_ALIAS[s] || s)
 
 export const fmtMoney = (v) => Number(v || 0).toFixed(2)
 

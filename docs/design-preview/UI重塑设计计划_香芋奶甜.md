@@ -110,7 +110,7 @@
 | **P1 布局框架** | MainLayout 重设计（奶白侧边栏、胶囊选中、顶栏）；LoginView 全新视觉 | bolder + typeset + arrange | 三角色各自登录，布局/导航正常 |
 | **P2 核心页精修** | 工作台（波点横幅 + 气泡统计卡）、岗位浏览/管理、工资 3 页 | arrange + delight（适度动效） | 高频页面视觉达标，交互回归 |
 | **P3 批量统一** | 其余 ~15 页：页头/卡片/表格/状态标签/空状态/错误文案 | distill + ux-writing + normalize | 全页面风格一致，空状态有引导、错误有原因 |
-| **P4 审查部署** | audit 技术审查（对比度/焦点/响应式/reduced motion）→ polish 打磨 → `npm run build` → 部署 101.35.239.218 → 浏览器三角色回归 | audit + polish + optimize | build 0 错误、线上走查通过 |
+| **P4 审查部署** | audit 技术审查（对比度/焦点/响应式/reduced motion）→ polish 打磨 → `npm run build` → 部署 `<线上主机>` → 浏览器三角色回归 | audit + polish + optimize | build 0 错误、线上走查通过 |
 
 ### 5.1 关键质量关卡（P4 前强制）
 

@@ -47,9 +47,15 @@ public class WorkSalarySettlement {
 
     private Long voucherId;
 
+    /** 已累计发放金额（冲正后申诉通过再结算时用于抵扣，避免重复发放） */
+    private BigDecimal paidAmount;
+
     private String confirmStatus;
 
     private LocalDateTime auditTime;
+
+    /** 实际发放时间（工资趋势按此日期统计，不随申诉处理刷新 updateTime 漂移） */
+    private LocalDateTime payTime;
 
     @TableField(fill = FieldFill.INSERT)
     private Long createBy;
@@ -66,3 +72,4 @@ public class WorkSalarySettlement {
     @TableLogic
     private Integer deleted;
 }
+

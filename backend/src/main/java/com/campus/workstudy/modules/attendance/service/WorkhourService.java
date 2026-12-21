@@ -15,6 +15,9 @@ public interface WorkhourService {
 
     void confirm(Long userId, Long workhourId);
 
+    /** 按周期批量确认某雇佣记录下所有待确认的日工时 */
+    int confirmPeriod(Long userId, Long employmentId, LocalDate start, LocalDate end);
+
     Long appeal(Long userId, Long workhourId, WorkhourAppealRequest request);
 
     Page<WorkhourAppealVO> pageAppeals(Long userId, String userType, String status, Long page, Long size);
