@@ -15,3 +15,5 @@ export const getPermissions = () => request.get('/auth/permissions')
 export const logout = () => request.post('/auth/logout')
 
 export const health = () => request.get('/health')
+
+export const resubmitEmployer = (data) => request.post('/employers/profile/resubmit', data)

@@ -1,6 +1,6 @@
 # 缺陷修复与回归验证说明（供 AI 复检）
 
-> **文档定位**：本文件是给后续 AI（或人工）对生产环境 `http://101.35.239.218` 进行复检的交接说明。
+> **文档定位**：本文件是给后续 AI（或人工）对生产环境 ``<线上域名>`` 进行复检的交接说明。
 > 包含：已修复缺陷的根因与修复方案、部署现状、已验证证据、以及**待复检清单与测试方法**。
 > 上一份测试材料见《线上测试资料_供AI测试.md》。
 
@@ -10,7 +10,7 @@
 
 | 项目 | 值 |
 |------|-----|
-| 线上地址 | http://101.35.239.218 |
+| 线上地址 | `<线上域名>` |
 | 后端 | Spring Boot 3.3.5，端口 8080，systemd 服务 `workstudy.service`，JAR 位于 `/opt/workstudy/backend/work-study-server-0.1.0-SNAPSHOT.jar` |
 | 前端 | Vite 构建产物部署于 `/opt/workstudy/web`（nginx 托管） |
 | 数据库 | MySQL `work_study`（用户 `work_app`） |
@@ -249,7 +249,7 @@ UPDATE work_deposit_record SET balance=348.50 WHERE id=6 AND employer_id=1;
 
 ```
 # 登录拿 token
-curl -s -X POST http://101.35.239.218/api/v1/auth/login \
+curl -s -X POST `<线上域名>`/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"stu01","password":"<测试密码>"}'
 # 返回 data.accessToken；后续请求头 Authorization: Bearer <token>

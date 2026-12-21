@@ -85,7 +85,7 @@
         <el-form-item label="学生">{{ payTarget?.studentName }}</el-form-item>
         <el-form-item label="实发金额">¥{{ payTarget ? fmt(payTarget.netAmount) : '-' }}</el-form-item>
         <el-form-item label="凭证编号">
-          <el-input v-model="payForm.voucherId" placeholder="填写发放凭证编号" />
+          <el-input v-model="payForm.voucherId" placeholder="填写发放凭证编号（必填，正整数）" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -174,9 +174,12 @@ function openPay(row) {
 }
 
 async function doPayConfirm() {
+  if (!/^[1-9]\d*$/.test(String(payForm.voucherId || '').trim())) {
+    return ElMessage.warning('请填写有效的凭证编号（正整数）')
+  }
   submitting.value = true
   try {
-    await paySalary(payTarget.value.id, { voucherId: payForm.voucherId })
+    await paySalary(payTarget.value.id, { voucherId: Number(String(payForm.voucherId).trim()) })
     ElMessage.success('已发放')
     payVisible.value = false
     reload()
@@ -192,6 +195,9 @@ function openAuditAppeal(row) {
 }
 
 async function auditAppealTarget(approved) {
+  if (!approved && !String(auditAppealForm.adminRemark || '').trim()) {
+    return ElMessage.warning('驳回申诉时必须填写处理说明')
+  }
   await auditSalaryAppeal(appealTarget.value.id, { approved, adminRemark: auditAppealForm.adminRemark })
   ElMessage.success(approved ? '已同意' : '已驳回')
   auditAppealVisible.value = false

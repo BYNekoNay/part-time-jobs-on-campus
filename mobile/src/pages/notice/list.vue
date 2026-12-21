@@ -40,6 +40,7 @@ import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getNotices } from '@/api/notice'
 import { fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const list = ref([])
 const total = ref(0)
@@ -73,7 +74,10 @@ function loadMore() {
   load(false)
 }
 
-onShow(() => load(true))
+onShow(() => {
+  if (!guardPage('/pages/notice/list')) return
+  load(true)
+})
 onReachBottom(() => loadMore())
 </script>
 

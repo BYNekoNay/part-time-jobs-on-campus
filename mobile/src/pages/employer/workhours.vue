@@ -25,7 +25,7 @@
       <view v-if="loadingWh" class="loading"><text class="loading-text">加载中...</text></view>
       <EmptyState v-else-if="whList.length === 0" text="暂无待确认工时" />
       <view v-else class="wh-list">
-        <view v-for="row in whList" :key="row.id" class="wh-card">
+        <view v-for="row in whList" :key="row.id || `${row.employmentId}-${row.periodStart}-${row.periodEnd}`" class="wh-card">
           <view class="wh-head">
             <text class="wh-job">{{ row.jobName }}</text>
             <text class="wh-tag" :class="'tag-' + whStatus(row.confirmStatus)">{{ whStatus(row.confirmStatus) }}</text>
@@ -36,8 +36,11 @@
             <text class="wh-meta-item">工时 {{ fmtHours(row.workHours) }}h × ¥{{ fmt(row.unitPrice) }}</text>
           </view>
           <view v-if="row.confirmStatus === 'PENDING'" class="wh-actions">
-            <view class="wh-btn" @click="doConfirm(row)">
+            <view v-if="period === 'DAY'" class="wh-btn" @click="doConfirm(row)">
               <text class="wh-btn-text">确认工时</text>
+            </view>
+            <view v-else class="wh-btn" @click="doConfirmPeriod(row)">
+              <text class="wh-btn-text">批量确认该周期</text>
             </view>
           </view>
         </view>
@@ -90,18 +93,19 @@ import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import { queryWorkhours, confirmWorkhour } from '@/api/workhour'
+import { queryWorkhours, confirmWorkhour, confirmWorkhourPeriod } from '@/api/workhour'
 import { getLeaves, auditLeave } from '@/api/leave'
 import { whStatus, leaveStatus, leaveTypeLabel, fmtTime } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
 
 const periodOptions = [
+  { value: 'DAY', label: '日' },
   { value: 'WEEK', label: '周' },
   { value: 'MONTH', label: '月' }
 ]
 
 const tab = ref('workhour')
-const period = ref('WEEK')
+const period = ref('DAY')
 
 const whList = ref([])
 const loadingWh = ref(false)
@@ -170,6 +174,26 @@ async function doConfirm(row) {
       try {
         await confirmWorkhour(row.id)
         uni.showToast({ title: '已确认', icon: 'success' })
+        loadWh(true)
+      } catch (e) { /* toast 已抛 */ }
+    }
+  })
+}
+
+function doConfirmPeriod(row) {
+  uni.showModal({
+    title: '批量确认该周期',
+    content: `将一次性确认「${row.studentName}」在 ${row.periodStart} ~ ${row.periodEnd} 的全部待确认日工时（合计 ${fmtHours(row.workHours)}h），确认吗？`,
+    confirmText: '确认',
+    success: async (r) => {
+      if (!r.confirm) return
+      try {
+        const res = await confirmWorkhourPeriod({
+          employmentId: row.employmentId,
+          start: row.periodStart,
+          end: row.periodEnd
+        })
+        uni.showToast({ title: `已确认 ${res.data ?? 0} 天`, icon: 'success' })
         loadWh(true)
       } catch (e) { /* toast 已抛 */ }
     }

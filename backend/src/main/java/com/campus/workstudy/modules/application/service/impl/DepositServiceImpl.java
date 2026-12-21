@@ -13,7 +13,9 @@ import com.campus.workstudy.modules.application.service.DepositService;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
+import com.campus.workstudy.modules.notice.service.MessageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -36,6 +38,7 @@ public class DepositServiceImpl implements DepositService {
     private final DepositRecordMapper depositRecordMapper;
     private final DepositConfigMapper depositConfigMapper;
     private final EmployerProfileMapper employerProfileMapper;
+    private final MessageService messageService;
 
     @Override
     public BigDecimal payForJob(Long employerId, Long operatorUserId, JobPosition job) {
@@ -148,7 +151,16 @@ public class DepositServiceImpl implements DepositService {
             }
             default -> throw new BizException(ResultCode.BAD_REQUEST, "不支持的保证金操作类型: " + recordType);
         }
-        insertRecord(employerId, null, recordType, amount, newAvailable, newFrozen, relateBiz, adminUserId, remark);
+        try {
+            insertRecord(employerId, null, recordType, amount, newAvailable, newFrozen, relateBiz, adminUserId, remark);
+        } catch (DuplicateKeyException e) {
+            // 并发同业务号入账：唯一键兜底，视为幂等成功
+            return;
+        }
+        if (messageService != null) {
+            messageService.notifyEmployer(employerId, "DEPOSIT", "保证金账户变动",
+                    "保证金" + recordType + " ¥" + amount + "，当前可用 ¥" + newAvailable + "，冻结 ¥" + newFrozen + "。", null);
+        }
     }
 
     @Override

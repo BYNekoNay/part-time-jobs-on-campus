@@ -26,7 +26,11 @@ echo "=== 站点与安全头 ==="
 HEADERS=$(curl -sS "${CURL_EXTRA[@]}" -D - -o /dev/null "$BASE_URL/" || true)
 HTTP_CODE=$(echo "$HEADERS" | head -1 | awk '{print $2}')
 check "首页 HTTP 状态" "200" "$HTTP_CODE"
-echo "$HEADERS" | grep -qi "strict-transport-security" && echo "[PASS] HSTS 头存在" || { echo "[FAIL] 缺少 HSTS 头"; FAILED=1; }
+if [[ "$BASE_URL" == https://* ]]; then
+  echo "$HEADERS" | grep -qi "strict-transport-security" && echo "[PASS] HSTS 头存在" || { echo "[FAIL] 缺少 HSTS 头"; FAILED=1; }
+else
+  echo "[SKIP] BASE_URL 非 HTTPS（本地/内网 HTTP 调试），跳过 HSTS 断言";
+fi
 echo "$HEADERS" | grep -qi "x-content-type-options" && echo "[PASS] X-Content-Type-Options 存在" || { echo "[FAIL] 缺少 X-Content-Type-Options"; FAILED=1; }
 
 echo "=== 接口文档在生产环境应关闭 ==="

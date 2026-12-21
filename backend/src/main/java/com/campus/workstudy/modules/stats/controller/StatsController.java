@@ -47,6 +47,7 @@ public class StatsController {
     }
 
     @Operation(summary = "近N周工资发放趋势")
+    @RequireRole({"ADMIN", "EMPLOYER"})
     @GetMapping("/salary-trend")
     public Result<List<SalaryTrendVO>> salaryTrend(@RequestParam(defaultValue = "8") int weeks) {
         return Result.ok(statsService.salaryTrend(weeks));

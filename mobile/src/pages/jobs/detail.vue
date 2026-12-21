@@ -178,13 +178,14 @@ const applyBtnText = computed(() => {
   return appStatusLabel(job.value.applyStatus) || '已报名'
 })
 
+const jobId = ref(null)
 onLoad((options) => {
-  const id = options && options.id
-  if (id) loadDetail(id)
+  jobId.value = options && options.id
 })
 
 onShow(() => {
   if (!guardPage('/pages/jobs/detail')) return
+  if (jobId.value) loadDetail(jobId.value)
 })
 
 async function loadDetail(id) {

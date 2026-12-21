@@ -40,6 +40,10 @@
             <el-icon><Wallet /></el-icon>
             <span>我的工资</span>
           </el-menu-item>
+          <el-menu-item index="/employments">
+            <el-icon><Briefcase /></el-icon>
+            <span>雇佣管理</span>
+          </el-menu-item>
           <el-menu-item index="/reputation">
             <el-icon><Star /></el-icon>
             <span>信誉与评价</span>
@@ -78,6 +82,14 @@
             <el-icon><DataAnalysis /></el-icon>
             <span>工时确认</span>
           </el-menu-item>
+          <el-menu-item index="/employments">
+            <el-icon><Briefcase /></el-icon>
+            <span>雇佣管理</span>
+          </el-menu-item>
+          <el-menu-item index="/employer-profile">
+            <el-icon><OfficeBuilding /></el-icon>
+            <span>单位档案</span>
+          </el-menu-item>
           <el-menu-item index="/employer-salary">
             <el-icon><Wallet /></el-icon>
             <span>工资结算</span>
@@ -115,6 +127,14 @@
           <el-menu-item index="/admin-salary">
             <el-icon><Wallet /></el-icon>
             <span>工资审核</span>
+          </el-menu-item>
+          <el-menu-item index="/admin-application-appeals">
+            <el-icon><Document /></el-icon>
+            <span>报名申诉审核</span>
+          </el-menu-item>
+          <el-menu-item index="/admin-workhour-appeals">
+            <el-icon><DataAnalysis /></el-icon>
+            <span>工时申诉审核</span>
           </el-menu-item>
           <el-menu-item index="/admin-reputation">
             <el-icon><Star /></el-icon>

@@ -10,6 +10,8 @@ import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
 import com.campus.workstudy.modules.attendance.entity.WorkWorkhour;
 import com.campus.workstudy.modules.attendance.mapper.WorkWorkhourMapper;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
+import com.campus.workstudy.modules.auth.entity.User;
+import com.campus.workstudy.modules.auth.mapper.UserMapper;
 import com.campus.workstudy.modules.auth.entity.StudentProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
@@ -70,6 +72,7 @@ public class SalaryServiceImpl implements SalaryService {
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
     private final MessageService messageService;
+    private final UserMapper userMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -130,7 +133,13 @@ public class SalaryServiceImpl implements SalaryService {
         if (deduction.compareTo(gross) > 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "扣除金额不能超过应发工资");
         }
-        BigDecimal net = gross.subtract(deduction).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal paidBefore = editable == null || editable.getPaidAmount() == null
+                ? BigDecimal.ZERO : editable.getPaidAmount();
+        BigDecimal net = gross.subtract(deduction).setScale(2, RoundingMode.HALF_UP).subtract(paidBefore);
+        if (net.signum() < 0) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    "修正后应发 ¥" + gross.subtract(deduction) + " 低于已发放金额 ¥" + paidBefore + "，无法生成补发结算单");
+        }
 
         WorkSalarySettlement st = editable == null ? new WorkSalarySettlement() : editable;
         st.setEmploymentId(employment.getId());
@@ -147,6 +156,7 @@ public class SalaryServiceImpl implements SalaryService {
         st.setDeductionDetail(deductionDetail);
         st.setStatus(STATUS_SUBMIT);
         st.setConfirmStatus(CONFIRM_UNCONFIRMED);
+        st.setPaidAmount(paidBefore);
         if (editable == null) {
             settlementMapper.insert(st);
         } else {
@@ -164,6 +174,8 @@ public class SalaryServiceImpl implements SalaryService {
             throw new BizException(ResultCode.FORBIDDEN, "无权操作他人结算单", 403);
         }
         transition(settlementId, STATUS_SUBMIT, STATUS_ADMIN_REVIEW, null);
+        notifyAdmins("工资结算待审核", "单位提交了《" + jobNameOf(st) + "》的工资结算单（应发 ¥" + st.getGrossAmount()
+                + "，实发 ¥" + st.getNetAmount() + "），请及时审核。", settlementId);
     }
 
     @Override
@@ -182,6 +194,11 @@ public class SalaryServiceImpl implements SalaryService {
         if (settlementMapper.update(null, update) == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "结算单状态已变化，请刷新后重试");
         }
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        messageService.notifyEmployer(st.getEmployerId(), "SALARY", "工资审核结果",
+                "《" + jobNameOf(st) + "》的工资结算单审核" + (approved ? "已通过，可发放工资。" : "被驳回，请修改后重新提交。")
+                        + (StringUtils.hasText(request.getAdminRemark()) ? "（" + request.getAdminRemark() + "）" : ""),
+                settlementId);
     }
 
     @Override
@@ -195,7 +212,10 @@ public class SalaryServiceImpl implements SalaryService {
                 .eq(WorkSalarySettlement::getId, settlementId)
                 .eq(WorkSalarySettlement::getStatus, STATUS_APPROVED)
                 .set(WorkSalarySettlement::getVoucherId, request.getVoucherId())
-                .set(WorkSalarySettlement::getStatus, STATUS_PAID);
+                .set(WorkSalarySettlement::getStatus, STATUS_PAID)
+                .set(WorkSalarySettlement::getPayTime, LocalDateTime.now())
+                .set(WorkSalarySettlement::getPaidAmount,
+                        (st.getPaidAmount() == null ? BigDecimal.ZERO : st.getPaidAmount()).add(st.getNetAmount()));
         if (settlementMapper.update(null, update) == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "结算单状态已变化，请刷新后重试");
         }
@@ -212,7 +232,7 @@ public class SalaryServiceImpl implements SalaryService {
         if (!studentId.equals(st.getStudentId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权确认他人工资", 403);
         }
-        if (!STATUS_PAID.equals(st.getStatus()) && !STATUS_DISPUTING.equals(st.getStatus())) {
+        if (!STATUS_PAID.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅已发放的工资可确认收款");
         }
         if (CONFIRM_CONFIRMED.equals(st.getConfirmStatus())) {
@@ -235,12 +255,10 @@ public class SalaryServiceImpl implements SalaryService {
         if (!studentId.equals(st.getStudentId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权申诉他人工资", 403);
         }
-        WorkSalaryAppeal exists = appealMapper.selectOne(Wrappers.<WorkSalaryAppeal>lambdaQuery()
-                .eq(WorkSalaryAppeal::getSettlementId, settlementId)
-                .eq(WorkSalaryAppeal::getStatus, APPEAL_PENDING)
-                .last("LIMIT 1"));
-        if (exists != null) {
-            throw new BizException(ResultCode.DATA_CONFLICT, "该结算单已有进行中的申诉");
+        Long appealCount = appealMapper.selectCount(Wrappers.<WorkSalaryAppeal>lambdaQuery()
+                .eq(WorkSalaryAppeal::getSettlementId, settlementId));
+        if (appealCount != null && appealCount > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "同一结算单仅可申诉一次");
         }
         if (STATUS_DISPUTING.equals(st.getStatus())) {
             throw new BizException(ResultCode.DATA_CONFLICT, "该结算单已处于申诉中");
@@ -261,6 +279,7 @@ public class SalaryServiceImpl implements SalaryService {
         appeal.setAppealType(request.getAppealType());
         appeal.setReason(request.getReason());
         appeal.setStatus(APPEAL_PENDING);
+        appeal.setPrevStatus(st.getStatus());
         appealMapper.insert(appeal);
         return appeal.getId();
     }
@@ -330,21 +349,30 @@ public class SalaryServiceImpl implements SalaryService {
         if (st == null) {
             return;
         }
+        String jobName = jobNameOf(st);
+        String prevStatus = appeal.getPrevStatus();
         if (approved) {
-            // 申诉成立：回到待提交，由单位修改后重新送审，不能直接回到 PENDING_ADMIN_REVIEW
+            // 申诉成立：回到待提交由单位修改重提；已发放单保留已发金额，重算时自动抵扣，避免全额重复发放
             settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
                     .eq(WorkSalarySettlement::getId, st.getId())
                     .eq(WorkSalarySettlement::getStatus, STATUS_DISPUTING)
                     .set(WorkSalarySettlement::getStatus, STATUS_SUBMIT)
                     .set(WorkSalarySettlement::getConfirmStatus, CONFIRM_UNCONFIRMED)
+                    .set(WorkSalarySettlement::getVoucherId, null)
                     .set(WorkSalarySettlement::getAuditTime, null));
+            messageService.notifyStudent(st.getStudentId(), "SALARY", "工资申诉结果",
+                    "《" + jobName + "》工资申诉已通过，单位将按修正后金额" +
+                            (STATUS_PAID.equals(prevStatus) ? "补发差额。" : "重新结算。"), st.getId());
         } else {
-            // 申诉驳回：恢复申诉前状态（未确认收款 → PAID，已确认收款 → APPROVED）
-            String restore = CONFIRM_CONFIRMED.equals(st.getConfirmStatus()) ? STATUS_APPROVED : STATUS_PAID;
+            // 申诉驳回：按申诉创建时记录的原状态恢复，不再用 confirmStatus 推断
+            String restore = STATUS_APPROVED.equals(prevStatus) || STATUS_PAID.equals(prevStatus)
+                    ? prevStatus : STATUS_PAID;
             settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
                     .eq(WorkSalarySettlement::getId, st.getId())
                     .eq(WorkSalarySettlement::getStatus, STATUS_DISPUTING)
                     .set(WorkSalarySettlement::getStatus, restore));
+            messageService.notifyStudent(st.getStudentId(), "SALARY", "工资申诉结果",
+                    "《" + jobName + "》工资申诉已被驳回：" + (request.getAdminRemark() == null ? "无" : request.getAdminRemark()), st.getId());
         }
     }
 
@@ -513,6 +541,17 @@ public class SalaryServiceImpl implements SalaryService {
             }
             return vo;
         }).toList();
+    }
+
+    private void notifyAdmins(String title, String content, Long bizId) {
+        if (userMapper == null) {
+            return;
+        }
+        List<User> admins = userMapper.selectList(Wrappers.<User>lambdaQuery()
+                .eq(User::getUserType, "ADMIN"));
+        for (User admin : admins) {
+            messageService.notify(admin.getId(), "SALARY", title, content, bizId);
+        }
     }
 
     private Long resolveStudentId(Long userId) {

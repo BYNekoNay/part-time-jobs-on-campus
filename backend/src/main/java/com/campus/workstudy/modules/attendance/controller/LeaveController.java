@@ -37,9 +37,10 @@ public class LeaveController {
 
     @Operation(summary = "请假列表")
     @GetMapping
-    public Result<Page<LeaveVO>> page(@RequestParam(defaultValue = "1") Long page,
+    public Result<Page<LeaveVO>> page(@RequestParam(required = false) String status,
+                                      @RequestParam(defaultValue = "1") Long page,
                                       @RequestParam(defaultValue = "10") Long size) {
-        return Result.ok(leaveService.page(UserContext.userId(), UserContext.userType(), page, size));
+        return Result.ok(leaveService.page(UserContext.userId(), UserContext.userType(), status, page, size));
     }
 
     @Operation(summary = "单位审核请假")

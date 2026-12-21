@@ -32,6 +32,23 @@
           <text class="time-label">任职时间</text>
           <text class="time-value">{{ fmtTime(emp.startTime) }} ~ {{ fmtTime(emp.endTime) }}</text>
         </view>
+        <view class="emp-actions">
+          <view v-if="userType === 'STUDENT' && emp.status === 'ACTIVE'" class="emp-btn" @click="onExit(emp)">
+            <text class="emp-btn-text">申请退出</text>
+          </view>
+          <template v-if="userType === 'EMPLOYER' && emp.status === 'EXIT_PENDING'">
+            <view class="emp-btn danger" @click="onAuditExit(emp, false)">
+              <text class="emp-btn-text danger">拒绝退出</text>
+            </view>
+            <view class="emp-btn" @click="onAuditExit(emp, true)">
+              <text class="emp-btn-text">同意退出</text>
+            </view>
+          </template>
+          <view v-if="userType === 'EMPLOYER' && emp.status === 'ACTIVE'" class="emp-btn danger" @click="onTerminate(emp)">
+            <text class="emp-btn-text danger">结束雇佣</text>
+          </view>
+          <text v-if="emp.status === 'EXITED' || emp.status === 'COMPLETED'" class="emp-done">无操作</text>
+        </view>
       </view>
     </view>
 
@@ -45,10 +62,12 @@
 import { ref } from 'vue'
 import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
-import { getEmployments } from '@/api/employment'
+import { getEmployments, requestExitEmployment, auditExitEmployment, terminateEmployment } from '@/api/employment'
 import { empStatus, settleLabel, fmtMoney, fmtTime } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
+import { getUserInfo } from '@/utils/auth'
 
+const userType = ref(getUserInfo()?.userType || '')
 const list = ref([])
 const loading = ref(false)
 const page = ref(1)
@@ -98,6 +117,52 @@ function loadMore() {
   if (!hasMore.value || loading.value) return
   page.value += 1
   fetchList()
+}
+
+function onExit(emp) {
+  uni.showModal({
+    title: '申请退出',
+    content: `确定申请退出「${emp.jobName}」的雇佣吗？需等待单位审批。`,
+    success: async (r) => {
+      if (!r.confirm) return
+      try {
+        await requestExitEmployment(emp.id)
+        uni.showToast({ title: '已提交退出申请', icon: 'success' })
+        refresh()
+      } catch (e) { /* toast 已抛 */ }
+    }
+  })
+}
+
+function onAuditExit(emp, approved) {
+  uni.showModal({
+    title: approved ? '同意退出' : '拒绝退出',
+    content: approved ? `同意「${emp.studentName || ''}」退出「${emp.jobName}」？报名记录将标记为已取消。` : '确定拒绝该退出申请？雇佣关系保持生效。',
+    success: async (r) => {
+      if (!r.confirm) return
+      try {
+        await auditExitEmployment(emp.id, approved)
+        uni.showToast({ title: approved ? '已同意退出' : '已拒绝', icon: 'success' })
+        refresh()
+      } catch (e) { /* toast 已抛 */ }
+    }
+  })
+}
+
+function onTerminate(emp) {
+  uni.showModal({
+    title: '结束雇佣',
+    content: `确定结束与「${emp.studentName || '该学生'}」的雇佣关系吗？报名记录将标记为已取消。`,
+    confirmColor: '#E2706A',
+    success: async (r) => {
+      if (!r.confirm) return
+      try {
+        await terminateEmployment(emp.id)
+        uni.showToast({ title: '雇佣已结束', icon: 'success' })
+        refresh()
+      } catch (e) { /* toast 已抛 */ }
+    }
+  })
 }
 
 onReachBottom(() => {
@@ -198,6 +263,12 @@ onReachBottom(() => {
   font-weight: 800;
 }
 
+.emp-actions { margin-top: 20rpx; display: flex; gap: 16rpx; justify-content: flex-end; align-items: center; }
+.emp-btn { padding: 12rpx 30rpx; border-radius: 999rpx; border: 1rpx solid rgba(123, 99, 184, 0.35); }
+.emp-btn-text { font-size: 24rpx; color: -deep; }
+.emp-btn.danger { border-color: rgba(226, 112, 106, 0.4); }
+.emp-btn-text.danger { color: $danger; }
+.emp-done { font-size: 23rpx; color: $info; }
 .emp-time {
   margin-top: 18rpx;
   display: flex;

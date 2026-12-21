@@ -98,7 +98,7 @@ public class StatsServiceImpl implements StatsService {
         vo.setLowReputationEmployers(countBelowScore(employerProfileMapper, 80));
         vo.setLowReputationStudents(countBelowScore(studentProfileMapper, 80));
 
-        vo.setPendingBlacklist(countBelowScore(studentProfileMapper, 60));
+        vo.setLowReputationBelow60(countBelowScore(studentProfileMapper, 60));
         return vo;
     }
 
@@ -134,18 +134,29 @@ public class StatsServiceImpl implements StatsService {
         vo.setSalaryPaidAmount(paidAmountOfEmployer(employerId));
         vo.setDepositBalance(depositService.balanceOf(employerId));
 
-        Long disputeTotal = disputeMapper.selectCount(Wrappers.<WorkDispute>lambdaQuery()
-                .eq(WorkDispute::getInitiatorId, employerId));
-        // 加上与该单位雇佣相关的纠纷
+        // 与该单位相关的纠纷 = 本单位发起的 或 关联本单位的雇佣
         List<Long> empIds = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
                         .eq(Employment::getEmployerId, employerId))
                 .stream().map(Employment::getId).toList();
-        Long disputeExtra = empIds.isEmpty() ? 0
-                : disputeMapper.selectCount(Wrappers.<WorkDispute>lambdaQuery()
-                        .in(WorkDispute::getEmploymentId, empIds));
-        vo.setDisputeTotal(Math.max(disputeTotal, disputeExtra));
-        vo.setDisputeResolved(disputeMapper.selectCount(Wrappers.<WorkDispute>lambdaQuery()
-                .eq(WorkDispute::getInitiatorId, employerId).eq(WorkDispute::getStatus, "RESOLVED")));
+        var disputeWrapper = Wrappers.<WorkDispute>lambdaQuery()
+                .and(w -> {
+                    w.and(own -> own.eq(WorkDispute::getInitiatorType, "EMPLOYER")
+                            .eq(WorkDispute::getInitiatorId, employerId));
+                    if (!empIds.isEmpty()) {
+                        w.or(x -> x.in(WorkDispute::getEmploymentId, empIds));
+                    }
+                });
+        vo.setDisputeTotal(disputeMapper.selectCount(disputeWrapper));
+        var resolvedWrapper = Wrappers.<WorkDispute>lambdaQuery()
+                .eq(WorkDispute::getStatus, "RESOLVED")
+                .and(w -> {
+                    w.and(own -> own.eq(WorkDispute::getInitiatorType, "EMPLOYER")
+                            .eq(WorkDispute::getInitiatorId, employerId));
+                    if (!empIds.isEmpty()) {
+                        w.or(x -> x.in(WorkDispute::getEmploymentId, empIds));
+                    }
+                });
+        vo.setDisputeResolved(disputeMapper.selectCount(resolvedWrapper));
         return vo;
     }
 
@@ -183,7 +194,7 @@ public class StatsServiceImpl implements StatsService {
         List<WorkSalarySettlement> paid = salaryMapper.selectList(
                 Wrappers.<WorkSalarySettlement>lambdaQuery()
                         .eq(WorkSalarySettlement::getStatus, "PAID")
-                        .ge(WorkSalarySettlement::getUpdateTime,
+                        .ge(WorkSalarySettlement::getPayTime,
                                 weekStart.minusWeeks(weeks - 1L).atStartOfDay()));
         Map<String, BigDecimal> byWeek = new LinkedHashMap<>();
         for (int i = weeks - 1; i >= 0; i--) {
@@ -192,7 +203,7 @@ public class StatsServiceImpl implements StatsService {
             byWeek.put(label, BigDecimal.ZERO);
         }
         for (WorkSalarySettlement st : paid) {
-            LocalDate paidDate = st.getUpdateTime() == null ? today : st.getUpdateTime().toLocalDate();
+            LocalDate paidDate = st.getPayTime() == null ? today : st.getPayTime().toLocalDate();
             String label = paidDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                     .format(DateTimeFormatter.ofPattern("MM-dd"));
             if (byWeek.containsKey(label)) {

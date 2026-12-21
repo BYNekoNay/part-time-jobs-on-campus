@@ -33,6 +33,7 @@
             <el-button size="small" type="success" @click="confirm(row, true)">确认录用</el-button>
             <el-button size="small" type="danger" plain @click="confirm(row, false)">拒绝</el-button>
           </template>
+          <el-button v-if="row.status === 'UNIT_REJECTED'" size="small" type="warning" plain @click="openAppeal(row)">申诉</el-button>
           <el-button size="small" @click="viewDetail(row)">详情</el-button>
         </template>
       </el-table-column>
@@ -65,13 +66,25 @@
         <el-descriptions-item label="报名时间">{{ dt(detail.createTime) }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
+    <el-dialog v-model="appealVisible" title="报名申诉" width="460px" append-to-body>
+      <el-form label-width="90px">
+        <el-form-item label="岗位">{{ appealTarget?.jobName }}</el-form-item>
+        <el-form-item label="申诉理由" required>
+          <el-input v-model="appealReason" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="说明被拒情况或申诉理由" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="appealVisible = false">取消</el-button>
+        <el-button type="primary" :disabled="!appealReason.trim()" :loading="appealSubmitting" @click="doAppeal">提交申诉</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getApplications, cancelApplication, confirmApplication, getApplication } from '@/api/application'
+import { getApplications, cancelApplication, confirmApplication, getApplication, submitAppeal } from '@/api/application'
 import { appStatus, APPLICATION_STATUS } from '@/utils/constants'
 
 const list = ref([])
@@ -81,6 +94,10 @@ const statusFilter = ref('')
 const pagination = reactive({ current: 1, size: 10 })
 const detailVisible = ref(false)
 const detail = ref(null)
+const appealVisible = ref(false)
+const appealTarget = ref(null)
+const appealReason = ref('')
+const appealSubmitting = ref(false)
 
 const fmt = (v) => (v == null ? '-' : Number(v).toFixed(2))
 const dt = (s) => (s ? String(s).replace('T', ' ').slice(0, 16) : '-')
@@ -119,6 +136,24 @@ async function confirm(row, accepted) {
   await confirmApplication(row.id, accepted)
   ElMessage.success(accepted ? '已确认录用' : '已拒绝录用')
   reload()
+}
+
+function openAppeal(row) {
+  appealTarget.value = row
+  appealReason.value = ''
+  appealVisible.value = true
+}
+
+async function doAppeal() {
+  appealSubmitting.value = true
+  try {
+    await submitAppeal({ applicationId: appealTarget.value.id, reason: appealReason.value.trim() })
+    ElMessage.success('申诉已提交，等待管理员处理')
+    appealVisible.value = false
+    reload()
+  } finally {
+    appealSubmitting.value = false
+  }
 }
 
 async function viewDetail(row) {

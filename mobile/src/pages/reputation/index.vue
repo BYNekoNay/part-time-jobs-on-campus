@@ -219,6 +219,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { getMyReputation, getEvaluations, createEvaluation, getArbitrations, createArbitration } from '@/api/reputation'
 import { getEmployments } from '@/api/employment'
 import { evaluationStatus, arbitrationStatus, fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const currentScore = ref('5.0')
 const records = ref([])
@@ -357,6 +358,7 @@ function scrollTo(id) {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/reputation/index')) return
   load()
 })
 </script>

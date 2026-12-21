@@ -73,6 +73,10 @@
     <el-dialog v-model="acceptVisible" title="受理纠纷" width="480px">
       <p class="tip">当前纠纷：{{ acceptTarget?.jobName }}</p>
       <el-checkbox v-model="freezeDeposit">受理时冻结相关单位保证金</el-checkbox>
+      <div v-if="freezeDeposit" class="freeze-row">
+        <span>冻结金额（元）：</span>
+        <el-input-number v-model="freezeAmount" :min="1" :precision="2" />
+      </div>
       <template #footer>
         <el-button @click="acceptVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submitAccept">确认受理</el-button>
@@ -122,6 +126,7 @@ const submitting = ref(false)
 const acceptVisible = ref(false)
 const acceptTarget = ref(null)
 const freezeDeposit = ref(false)
+const freezeAmount = ref(null)
 
 const resolveVisible = ref(false)
 const resolveTarget = ref(null)
@@ -152,12 +157,19 @@ function viewDetail(row) {
 function accept(row) {
   acceptTarget.value = row
   freezeDeposit.value = false
+  freezeAmount.value = null
   acceptVisible.value = true
 }
 async function submitAccept() {
   submitting.value = true
   try {
-    await acceptDispute(acceptTarget.value.id, { freezeDeposit: freezeDeposit.value })
+    if (freezeDeposit.value && !(Number(freezeAmount.value) > 0)) {
+    return ElMessage.warning('冻结保证金时必须填写大于 0 的冻结金额')
+  }
+  await acceptDispute(acceptTarget.value.id, {
+    freezeDeposit: freezeDeposit.value,
+    freezeAmount: freezeDeposit.value ? Number(freezeAmount.value) : null
+  })
     ElMessage.success('已受理')
     acceptVisible.value = false
     reload()
@@ -174,9 +186,18 @@ function resolve(row) {
 async function submitResolve() {
   if (!resolveForm.value.resolution) return ElMessage.warning('请选择处理结论')
   if (!resolveForm.value.mediationRecord.trim()) return ElMessage.warning('请填写调解记录')
+  if (resolveForm.value.resolution === 'DEDUCT' && !(Number(resolveForm.value.refundAmount) > 0)) {
+    return ElMessage.warning('扣款结论必须填写大于 0 的扣款金额')
+  }
   submitting.value = true
   try {
-    await resolveDispute(resolveTarget.value.id, resolveForm.value)
+    const f = resolveForm.value
+    await resolveDispute(resolveTarget.value.id, {
+      resolution: f.resolution,
+      mediationRecord: f.mediationRecord,
+      deductAmount: f.resolution === 'DEDUCT' ? Number(f.refundAmount) : null,
+      refundAmount: f.resolution === 'REFUND' ? Number(f.refundAmount) : null
+    })
     ElMessage.success('调解结果已提交')
     resolveVisible.value = false
     reload()
@@ -195,6 +216,7 @@ onMounted(load)
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 .full { width: 100%; }
 .tip { color: var(--el-text-color-regular); margin: 4px 0 16px; }
+.freeze-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .detail p { margin: 6px 0; font-size: 14px; }
 .detail p span { color: var(--el-text-color-regular); }
 .detail .block { margin-top: 12px; }

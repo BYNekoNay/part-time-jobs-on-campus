@@ -16,7 +16,7 @@ public interface AttendanceService {
 
     void checkOut(Long userId, CheckOutRequest request);
 
-    Page<AttendanceVO> page(Long userId, String userType, Long employmentId,
+    Page<AttendanceVO> page(Long userId, String userType, Long employmentId, String status,
                             LocalDate startDate, LocalDate endDate, Long page, Long size);
 
     List<TodayAttendanceVO> today(Long userId);

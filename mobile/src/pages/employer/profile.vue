@@ -22,6 +22,12 @@
         <text class="profile-label">{{ key }}</text>
         <text class="profile-value">{{ val }}</text>
       </view>
+      <view v-if="profile.profile.status === 'REJECTED'" class="resubmit-box">
+        <text v-if="profile.profile.rejectReason" class="reject-text">驳回原因：{{ profile.profile.rejectReason }}</text>
+        <view class="submit-btn" @click="openResubmit">
+          <text class="submit-btn-text">修改资料并重新提交审核</text>
+        </view>
+      </view>
     </view>
 
     <!-- 功能菜单 -->
@@ -39,6 +45,11 @@
       <view class="menu-item" @click="go('/pages/employer/salary')">
         <view class="menu-icon bubble"><uni-icons type="wallet" :size="20" color="#7B63B8" /></view>
         <text class="menu-text">工资结算</text>
+        <uni-icons type="right" :size="16" color="#C9C0D8" />
+      </view>
+      <view class="menu-item" @click="go('/pages/employments/list')">
+        <view class="menu-icon bubble"><uni-icons type="briefcase" :size="20" color="#7B63B8" /></view>
+        <text class="menu-text">雇佣管理</text>
         <uni-icons type="right" :size="16" color="#C9C0D8" />
       </view>
       <view class="menu-item" @click="go('/pages/reputation/index')">
@@ -65,6 +76,39 @@
 
     <view class="logout-btn" @click="doLogout">
       <text class="logout-text">退出登录</text>
+    </view>
+
+    <!-- 单位资料重提弹层 -->
+    <view v-if="resubmitVisible" class="mask" @click="resubmitVisible = false">
+      <view class="sheet" @click.stop>
+        <view class="sheet-head">
+          <text class="sheet-title">重新提交审核</text>
+          <text class="sheet-close" @click="resubmitVisible = false"><uni-icons type="closeempty" :size="20" color="#8B839B" /></text>
+        </view>
+        <view class="sheet-body">
+          <view class="field">
+            <text class="field-label">单位类型（必填）</text>
+            <input v-model="resubmitForm.unitType" class="field-input" placeholder="如：企业、个体工商户、事业单位" />
+          </view>
+          <view class="field">
+            <text class="field-label">经营分类</text>
+            <input v-model="resubmitForm.category" class="field-input" placeholder="如：餐饮、教育培训" />
+          </view>
+          <view class="field">
+            <text class="field-label">联系人（必填）</text>
+            <input v-model="resubmitForm.contactName" class="field-input" placeholder="请输入联系人姓名" />
+          </view>
+          <view class="field">
+            <text class="field-label">联系电话（必填）</text>
+            <input v-model="resubmitForm.contactPhone" class="field-input" placeholder="请输入联系电话" />
+          </view>
+        </view>
+        <view class="sheet-foot">
+          <view class="submit-btn" :class="{ disabled: submitting }" @click="submitResubmit">
+            <text class="submit-btn-text">{{ submitting ? '提交中...' : '重新提交审核' }}</text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <!-- 修改密码弹层 -->
@@ -104,7 +148,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
-import { getProfile, changePassword, logout } from '@/api/auth'
+import { getProfile, changePassword, logout, resubmitEmployer } from '@/api/auth'
 import { getUserInfo, clearAuth } from '@/utils/auth'
 import { guardPage } from '@/utils/guard'
 
@@ -112,6 +156,9 @@ const profile = ref({})
 const pwdVisible = ref(false)
 const submitting = ref(false)
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
+const resubmitVisible = ref(false)
+const resubmitForm = reactive({ unitType: '', category: '', contactName: '', contactPhone: '' })
+const statusMap = { PENDING_REVIEW: '待审核', APPROVED: '已通过', REJECTED: '已驳回', BLACKLISTED: '已拉黑' }
 
 const avatarText = computed(() => {
   const n = profile.value.nickname || profile.value.username || '?'
@@ -123,11 +170,50 @@ const profileFields = computed(() => {
   if (!p) return {}
   return {
     单位名称: p.unitName || '-',
-    联系人: p.contactPerson || '-',
+    单位类型: p.unitType || '-',
+    经营分类: p.category || '-',
+    联系人: p.contactName || '-',
     联系电话: p.contactPhone || '-',
-    单位地址: p.unitAddress || '-'
+    审核状态: statusMap[p.status] || p.status || '-',
+    信用等级: p.reputationLevel || '-'
   }
 })
+
+function openResubmit() {
+  const p = profile.value.profile || {}
+  resubmitForm.unitType = p.unitType || ''
+  resubmitForm.category = p.category || ''
+  resubmitForm.contactName = p.contactName || ''
+  resubmitForm.contactPhone = p.contactPhone || ''
+  resubmitVisible.value = true
+}
+
+async function submitResubmit() {
+  if (!resubmitForm.unitType.trim() || !resubmitForm.contactName.trim() || !resubmitForm.contactPhone.trim()) {
+    return uni.showToast({ title: '请填写单位类型、联系人和联系电话', icon: 'none' })
+  }
+  submitting.value = true
+  try {
+    await resubmitEmployer({
+      unitType: resubmitForm.unitType.trim(),
+      category: resubmitForm.category.trim(),
+      contactName: resubmitForm.contactName.trim(),
+      contactPhone: resubmitForm.contactPhone.trim()
+    })
+    uni.showToast({ title: '已重新提交，等待审核', icon: 'success' })
+    resubmitVisible.value = false
+    loadProfile()
+  } catch (e) { /* toast 已抛 */ } finally {
+    submitting.value = false
+  }
+}
+
+async function loadProfile() {
+  try {
+    const res = await getProfile()
+    profile.value = res.data || {}
+  } catch (e) { /* toast 已抛 */ }
+}
 
 function go(url) {
   uni.navigateTo({ url })
@@ -318,5 +404,7 @@ onShow(() => {
 }
 .submit-btn.disabled { opacity: 0.6; }
 .submit-btn-text { font-size: 30rpx; color: #fff; letter-spacing: 4rpx; }
+.resubmit-box { margin-top: 24rpx; display: flex; flex-direction: column; gap: 16rpx; }
+.reject-text { color: $danger; font-size: 24rpx; }
 </style>
 

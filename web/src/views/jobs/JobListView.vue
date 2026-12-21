@@ -102,7 +102,7 @@
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
         <el-button type="primary" v-if="isStudent && canApply" @click="openApply">
-          报名申请
+          {{ applyBtnText }}
         </el-button>
       </template>
     </el-dialog>
@@ -134,7 +134,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listCategories, searchJobs, getJob, favJob, unfavJob, getMyFavorites } from '@/api/job'
+import { listCategories, searchJobs, getJob, favJob, unfavJobByJobId } from '@/api/job'
 import { createApplication } from '@/api/application'
 import { useUserStore } from '@/stores/user'
 import { settle, intensity, appStatus } from '@/utils/constants'
@@ -161,13 +161,16 @@ const applyRules = {
 
 const fmt = (v) => (v == null ? '-' : Number(v).toFixed(2))
 const tagList = (s) => (s || '').split(/[,，、]/).map((t) => t.trim()).filter(Boolean)
+const REAPPLY_STATUSES = ['UNIT_REJECTED', 'CANCELLED']
 const canApply = computed(() => {
   const d = detail.value
   if (!d) return false
-  if (d.applyStatus) return false
-  if (d.hiredCount >= d.recruitCount) return false
+  // 被拒绝/已取消的报名不阻塞重新报名；其余进行中状态仍展示状态并禁用
+  if (d.applyStatus && !REAPPLY_STATUSES.includes(d.applyStatus)) return false
+  if (Number(d.hiredCount || 0) >= Number(d.recruitCount || 0)) return false
   return true
 })
+const applyBtnText = computed(() => (detail.value && REAPPLY_STATUSES.includes(detail.value.applyStatus) ? '重新报名' : '报名申请'))
 
 async function loadCategories() {
   const res = await listCategories()
@@ -205,11 +208,13 @@ function reset() {
   search()
 }
 
+const favPending = new Set()
 async function toggleFav(job) {
+  if (favPending.has(job.id)) return
+  favPending.add(job.id)
   try {
     if (job.favorite) {
-      const favId = await findFavoriteId(job.id)
-      await unfavJob(favId)
+      await unfavJobByJobId(job.id)
       ElMessage.success('已取消收藏')
     } else {
       await favJob({ jobId: job.id })
@@ -218,15 +223,11 @@ async function toggleFav(job) {
     job.favorite = !job.favorite
   } catch (e) {
     /* 错误已由拦截器提示 */
+  } finally {
+    favPending.delete(job.id)
   }
 }
 
-async function findFavoriteId(jobId) {
-  const res = await getMyFavorites({ page: 1, size: 500 })
-  const rec = (res.data.records || []).find((r) => r.jobId === jobId)
-  if (!rec) throw new Error('收藏记录不存在')
-  return rec.favoriteId
-}
 
 async function openDetail(job) {
   const res = await getJob(job.id)
@@ -248,6 +249,7 @@ async function submitApply() {
     applyForm.applyReason = ''
     applyForm.personalStrengths = ''
     applyForm.freeTime = ''
+    await openDetail({ id: detail.value.id })
     search()
   } catch (e) {
     /* 提示已处理 */
@@ -285,5 +287,6 @@ onMounted(() => {
 .cell .hl { color: var(--primary-deep); font-weight: 600; }
 .desc { line-height: 1.8; color: var(--el-text-color-primary); white-space: pre-wrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.apply-status { margin-top: 4px; }
+.apply-status { margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+.reapply-hint { color: var(--el-color-warning-dark-2); font-size: 12px; }
 </style>

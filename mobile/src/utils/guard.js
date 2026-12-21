@@ -7,7 +7,7 @@ export const ROLE_PATHS = {
   '/pages/jobs/list': ['STUDENT'],
   '/pages/jobs/detail': ['STUDENT'],
   '/pages/applications/list': ['STUDENT'],
-  '/pages/employments/list': ['STUDENT'],
+  '/pages/employments/list': ['STUDENT', 'EMPLOYER'],
   '/pages/attendance/check': ['STUDENT'],
   '/pages/leave/list': ['STUDENT'],
   '/pages/workhours/query': ['STUDENT'],
@@ -18,7 +18,12 @@ export const ROLE_PATHS = {
   '/pages/employer/applications': ['EMPLOYER'],
   '/pages/employer/workhours': ['EMPLOYER'],
   '/pages/employer/salary': ['EMPLOYER'],
-  '/pages/employer/profile': ['EMPLOYER']
+  '/pages/employer/profile': ['EMPLOYER'],
+  // 双方共享页面
+  '/pages/dispute/list': ['STUDENT', 'EMPLOYER'],
+  '/pages/reputation/index': ['STUDENT', 'EMPLOYER'],
+  '/pages/message/index': ['STUDENT', 'EMPLOYER'],
+  '/pages/notice/list': ['STUDENT', 'EMPLOYER']
 }
 
 const homeOf = (userType) => (userType === 'EMPLOYER' ? '/pages/employer/index' : '/pages/index/index')
@@ -59,7 +64,9 @@ export function guardPage(path) {
 
 /** 全局路由拦截使用：未登录或角色不符时阻止本次跳转 */
 export function guardRoute(url) {
-  const path = '/pages/' + String(url || '').split('?')[0].split('/pages/').pop()
+  const raw = String(url || '').split('?')[0]
+  const tail = raw.split('/pages/').pop().replace(/^\/+/, '')
+  const path = '/pages/' + tail
   if (path === '/pages/auth/login') return true
   return guardPage(path)
 }

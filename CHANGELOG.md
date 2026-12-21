@@ -2,6 +2,38 @@
 
 > 遵循《07_发布与部署规范》§4.5：版本 / 日期 / 变更。
 
+## [v1.3.0] - 2026-12-21
+
+### 安全与脱敏（#1 / #11）
+- **历史密钥/演示口令已轮换声明**：仓库历史中曾出现的数据库口令、JWT 密钥与演示账号旧口令均已全部更换并改为环境变量注入（`DB_PASSWORD`/`REDIS_PASSWORD`/`JWT_SECRET`），本次发布的 seed 仅保留轮换后口令对应的真实 BCrypt 密文；`scripts/smoke_m1.ps1` 移除默认密码 fallback，仅从 `$env:SMOKE_PASSWORD` 读取；回归报告与截图脚本不再包含明文口令；线上 IP 已从全仓文档移除。
+- `.gitignore` 新增 `.env.*`（保留 `*.example`）与 `*.jar`。
+
+### 后端（#2 #3 #4 #5 #9 #12 #14）
+- 纠纷/信誉/评价/仲裁/保证金流水/岗位收藏等列表接口补齐类型限定与归属校验；`stats/salary-trend` 限定 ADMIN/EMPLOYER 并按发放时间统计；概览新增低信誉人数口径。
+- 工资申诉：驳回恢复 `prevStatus`（APPROVED/PAID），同一结算单仅可申诉一次；申诉成立回 `PENDING_SUBMIT` 保留已发 `paidAmount` 差额补发；发放确认仅允许 PAID 且凭证必填。
+- 保证金：DEDUCT 前校验已冻结且不超过冻结额；岗位审核驳回退还保证金；下架只条件清零 `depositAmount` 不写回旧状态；纠纷重复提交拦截；保证金入账唯一键幂等并发送通知。
+- 雇佣/考勤/请假/工时：退出或终止回写报名 `CANCELLED`；考勤单日 24h 上限、请假期间禁签到、未签退禁重复签到；请假批准联动清零当日工时；新增 `POST /api/v1/workhours/confirm-period` 按周期批量确认，期望工时上限 24。
+- 单位档案：新增 `GET /api/v1/employers/profile` 与 `POST /api/v1/employers/profile/resubmit`（被拒单位修改重提）；注册必填 unitType/contactPhone。
+- 移除未使用的 H2 测试依赖；CI 增加 `mvn -B -ntp package -DskipTests`。
+
+### 前端（Web / 移动端 #6 #9 #13 #14）
+- Web 新增报名申诉入口、管理员报名申诉审核页、管理员工时申诉页、单位档案页（含驳回重提）、雇佣管理页；工时确认默认 DAY、非 DAY 走周期批量确认；工资修改重提/凭证校验/驳回说明必填；单位岗位页错误态与重试；收藏防重；全局错误 toast 1.5s 去重；币种/字典常量补充 `hasDeduction` 断言并删除 `UNIT_APPROVED`。
+- 移动端：报名/单位报名审核页签对齐状态机（`AWAIT_STUDENT_CONFIRM`，拒绝原因必填）；工时查询仅 CONFIRMED+DAY 行可申诉、期望工时 0~24；单位工时周期确认；消息未读数解析修复；单位档案字段对齐与驳回重提；雇佣列表支持学生退出/单位审核/终止；4 个共享页补角色守卫；登录 redirect 跳转与 `.demo-tip` 样式问题修复；字典测试改为反向断言。
+
+### 数据库与部署（#11）
+- Flyway：V1 全部改为 `CREATE TABLE IF NOT EXISTS` 且无 `DROP`；新增 `V2__upgrade_existing_schema.sql` 通过 information_schema 条件补列/补索引，旧库无损升级；`baseline-version: 1`。
+- `docs/sql/schema.sql` 与 V1 同步（active_key/shift_count/paid_amount/prev_status/available_balance/frozen_balance/uk_deposit_biz/frozen_amount）；`docs/sql/seed.sql` 修正 BCrypt、DAY 工时与保证金流水一致。
+- `deploy/verify-prod.sh` 仅对 HTTPS 目标执行 HSTS 断言；README/README.en 更新演示路径与真实技术栈。
+
+### 文档与契约（#10）
+- 修正论文、概要设计、详细设计、技术选型与开发计划中失实的 Spring Security 过滤器链、DataPermissionInterceptor、EasyExcel、Hutool、jjwt 0.11 等描述，统一为真实技术栈（自研 AuthInterceptor + RBAC 注解 + Service 归属校验）。
+- 根目录 `接口总表.md` 改为指向 `docs/接口总表.md`；接口总表补充 confirm-period、employers/profile/resubmit、health 及匿名/角色口径。
+- `docs/design/10_表实体映射.md` 更新为 26 个在用实体 + 10 张无实体预留/权限初始化表；`docs/design/08_字典与状态机总表.md` 删除 `UNIT_APPROVED`、补齐工资申诉恢复/差额补发、纠纷与退出联动；数据库表清单与论文统一为 36 张表（26 在用 + 2 权限初始化 + 8 预留）；发布规范补充 Flyway 升级、口令策略与密钥轮换说明。
+
+### 测试与已知边界
+- 新增/更新单元测试：`DepositServiceImplTest`（3）、`SalaryServiceImplTest`（5）、JWT 测试（4），后端 `mvn -o test` 12 用例通过；Web `constants.test.mjs` 4 用例通过并构建成功；移动端 `dict.test.mjs` 3 用例通过并构建成功。
+- 已知限制：同一雇佣同一周期并发创建工资结算单尚无数据库唯一键约束，当前依赖应用层重叠校验（同一周期已有结算单则拒绝），并发极端场景按接受现状在文档中注明。
+
 ## [v1.2.0] - 2026-09-10
 
 ### 新增

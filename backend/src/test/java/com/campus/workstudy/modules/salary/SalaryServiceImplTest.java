@@ -8,10 +8,14 @@ import com.campus.workstudy.modules.attendance.mapper.WorkWorkhourMapper;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
+import com.campus.workstudy.modules.auth.mapper.UserMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
 import com.campus.workstudy.modules.notice.service.MessageService;
+import com.campus.workstudy.modules.salary.dto.SalaryAuditRequest;
+import com.campus.workstudy.modules.salary.dto.SalaryAppealAuditRequest;
 import com.campus.workstudy.modules.salary.dto.SalaryCreateRequest;
+import com.campus.workstudy.modules.salary.entity.WorkSalaryAppeal;
 import com.campus.workstudy.modules.salary.entity.WorkSalarySettlement;
 import com.campus.workstudy.modules.salary.mapper.WorkSalaryAppealMapper;
 import com.campus.workstudy.modules.salary.mapper.WorkSalarySettlementMapper;
@@ -36,17 +40,29 @@ class SalaryServiceImplTest {
     private JobPositionMapper jobPositionMapper;
     private EmployerProfileMapper employerProfileMapper;
     private SalaryServiceImpl service;
+    private WorkSalaryAppealMapper appealMapper;
+    private WorkSalarySettlementMapper settlementMapperRef;
+
+    @org.junit.jupiter.api.BeforeAll
+    static void initTableInfo() {
+        com.baomidou.mybatisplus.core.MybatisConfiguration cfg = new com.baomidou.mybatisplus.core.MybatisConfiguration();
+        org.apache.ibatis.builder.MapperBuilderAssistant assistant = new org.apache.ibatis.builder.MapperBuilderAssistant(cfg, "");
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(assistant, WorkSalarySettlement.class);
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(assistant, WorkSalaryAppeal.class);
+    }
 
     @BeforeEach
     void setUp() {
         settlementMapper = mock(WorkSalarySettlementMapper.class);
+        settlementMapperRef = settlementMapper;
+        appealMapper = mock(WorkSalaryAppealMapper.class);
         workhourMapper = mock(WorkWorkhourMapper.class);
         employmentMapper = mock(EmploymentMapper.class);
         jobPositionMapper = mock(JobPositionMapper.class);
         employerProfileMapper = mock(EmployerProfileMapper.class);
-        service = new SalaryServiceImpl(settlementMapper, mock(WorkSalaryAppealMapper.class), workhourMapper,
+        service = new SalaryServiceImpl(settlementMapper, appealMapper, workhourMapper,
                 employmentMapper, jobPositionMapper, mock(StudentProfileMapper.class), employerProfileMapper,
-                mock(MessageService.class));
+                mock(MessageService.class), mock(UserMapper.class));
 
         EmployerProfile employer = new EmployerProfile();
         employer.setId(10L);
@@ -118,6 +134,53 @@ class SalaryServiceImplTest {
         verify(settlementMapper, never()).insert(any(WorkSalarySettlement.class));
     }
 
+    @Test
+    void appealRejectRestoresRecordedPaidStatus() {
+        WorkSalarySettlement st = new WorkSalarySettlement();
+        st.setId(99L);
+        st.setStudentId(40L);
+        st.setEmploymentId(20L);
+        st.setStatus("DISPUTING");
+        st.setConfirmStatus("UNCONFIRMED");
+        st.setNetAmount(new BigDecimal("200.00"));
+        when(settlementMapper.selectById(99L)).thenReturn(st);
+        WorkSalaryAppeal appeal = new WorkSalaryAppeal();
+        appeal.setId(7L);
+        appeal.setSettlementId(99L);
+        appeal.setStudentId(40L);
+        appeal.setStatus("PENDING_REVIEW");
+        appeal.setPrevStatus("PAID");
+        when(appealMapper.selectById(7L)).thenReturn(appeal);
+        when(appealMapper.update(any(), any())).thenReturn(1);
+        when(settlementMapper.update(any(), any())).thenReturn(1);
+
+        SalaryAppealAuditRequest req = new SalaryAppealAuditRequest();
+        req.setApproved(false);
+        req.setAdminRemark("复核无误");
+        service.auditAppeal(1L, 7L, req);
+
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<WorkSalarySettlement>> captor =
+                ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper.class);
+        verify(settlementMapper).update(any(), captor.capture());
+        assertTrue(captor.getValue().getParamNameValuePairs().values().contains("PAID"));
+        assertFalse(captor.getValue().getParamNameValuePairs().values().contains("APPROVED"));
+    }
+
+    @Test
+    void payAgainAfterPaidIsRejectedByConditionalUpdate() {
+        WorkSalarySettlement st = new WorkSalarySettlement();
+        st.setId(99L);
+        st.setEmploymentId(20L);
+        st.setStudentId(40L);
+        st.setStatus("APPROVED");
+        st.setNetAmount(new BigDecimal("200.00"));
+        when(settlementMapper.selectById(99L)).thenReturn(st);
+        when(settlementMapper.update(any(), any())).thenReturn(0);
+        com.campus.workstudy.modules.salary.dto.SalaryPayRequest req =
+                new com.campus.workstudy.modules.salary.dto.SalaryPayRequest();
+        req.setVoucherId(5L);
+        assertThrows(BizException.class, () -> service.pay(1L, 99L, req));
+    }
     @Test
     void deductionWithoutDetailIsRejected() {
         assertThrows(BizException.class, () -> service.create(1L, req("10", "无")));

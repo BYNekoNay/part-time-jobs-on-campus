@@ -14,3 +14,8 @@ export const batchReviewApplications = (data) => request.post('/applications/bat
 
 export const confirmApplication = (id, confirmed) =>
   request.post(`/applications/${id}/confirm`, { confirmed })
+export const submitAppeal = (data) => request.post('/appeals', data)
+
+export const getAppeals = (params) => request.get('/appeals', { params })
+
+export const auditAppeal = (id, data) => request.post(`/appeals/${id}/audit`, data)

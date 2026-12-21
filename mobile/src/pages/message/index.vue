@@ -50,6 +50,7 @@ import { onShow, onReachBottom } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
 import { getMessages, getUnreadCount, readMessage, readAllMessages } from '@/api/message'
 import { fmtTime } from '@/utils/dict'
+import { guardPage } from '@/utils/guard'
 
 const list = ref([])
 const unread = ref(0)
@@ -83,6 +84,7 @@ const typeBg = (t) => {
 }
 
 onShow(() => {
+  if (!guardPage('/pages/message/index')) return
   refresh()
   loadUnread()
 })
@@ -90,7 +92,7 @@ onShow(() => {
 async function loadUnread() {
   try {
     const res = await getUnreadCount({}, { silent: true })
-    unread.value = (res.data && res.data.count) || 0
+    unread.value = Number(res.data || 0) || 0
   } catch (e) {
     unread.value = 0
   }

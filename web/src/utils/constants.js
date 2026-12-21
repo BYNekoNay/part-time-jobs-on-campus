@@ -7,7 +7,6 @@ export const JOB_STATUS = {
 
 export const APPLICATION_STATUS = {
   PENDING_REVIEW: { label: '待审核', type: 'warning' },
-  UNIT_APPROVED: { label: '单位已同意', type: 'primary' },
   AWAIT_STUDENT_CONFIRM: { label: '待确认录用', type: 'warning' },
   ACTIVE: { label: '已录用', type: 'success' },
   UNIT_REJECTED: { label: '已被拒绝', type: 'danger' },
@@ -149,14 +148,16 @@ export const DISPUTE_TYPE = {
 
 export const DISPUTE_RESOLUTION = {
   DEDUCT: { label: '扣减保证金', type: 'danger' },
+  UNFREEZE: { label: '解冻保证金', type: 'primary' },
   REFUND: { label: '退还保证金', type: 'success' },
-  UNFROZEN: { label: '解冻保证金', type: 'primary' },
-  OTHER: { label: '其他处理', type: 'info' }
+  NORMAL: { label: '其他处理', type: 'info' }
 }
+
+const RESOLUTION_ALIAS = { UNFROZEN: 'UNFREEZE', OTHER: 'NORMAL' }
 
 export const disputeStatus = (s) => DISPUTE_STATUS[s] || { label: s || '-', type: 'info' }
 export const disputeTypeLabel = (s) => (DISPUTE_TYPE[s] || { label: s || '-' }).label
-export const disputeResolution = (s) => DISPUTE_RESOLUTION[s] || { label: s || '-', type: 'info' }
+export const disputeResolution = (s) => DISPUTE_RESOLUTION[RESOLUTION_ALIAS[s] || s] || { label: s || '-', type: 'info' }
 
 export const jobStatus = (s) => JOB_STATUS[s] || { label: s || '-', type: 'info' }
 export const appStatus = (s) => APPLICATION_STATUS[s] || { label: s || '-', type: 'info' }
@@ -170,6 +171,8 @@ export const settle = (s) => SETTLEMENT_TYPE[s] || { label: s || '-', type: 'inf
 export const intensity = (s) => WORK_INTENSITY[s] || { label: s || '-', type: 'info' }
 export const fmtMoney = (v) => Number(v || 0).toFixed(2)
 export const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
-export const hasDeduction = (row) => Number(row.deductionAmount || 0) > 0 && !!row.deductionDetail && !['无', '无扣除'].includes(row.deductionDetail)
+const NO_DEDUCTION_VALUES = ['', '无', '无扣除', '?']
+export const hasDeduction = (row) => Number(row.deductionAmount || 0) > 0 &&
+  !NO_DEDUCTION_VALUES.includes(String(row.deductionDetail ?? '').trim())
 export const deductionText = (row) => (hasDeduction(row) ? row.deductionDetail : '无扣除')
 

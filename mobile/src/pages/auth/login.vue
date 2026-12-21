@@ -59,9 +59,17 @@
           <uni-icons type="compose" size="18" color="#8B839B" />
           <input v-model="regForm.major" class="field-input" placeholder="专业" placeholder-class="ph" />
         </view>
+        <view class="field" v-if="regForm.userType === 'EMPLOYER'">
+          <uni-icons type="shop" size="18" color="#8B839B" />
+          <input v-model="regForm.unitType" class="field-input" placeholder="单位类型（如 CAMPUS_INTERNAL / EXTERNAL）" placeholder-class="ph" />
+        </view>
+        <view class="field" v-if="regForm.userType === 'EMPLOYER'">
+          <uni-icons type="person" size="18" color="#8B839B" />
+          <input v-model="regForm.contactName" class="field-input" placeholder="联系人姓名" placeholder-class="ph" />
+        </view>
         <view class="field">
           <uni-icons type="phone" size="18" color="#8B839B" />
-          <input v-model="regForm.phone" class="field-input" type="number" placeholder="手机号（选填）" placeholder-class="ph" />
+          <input v-model="regForm.phone" class="field-input" type="number" :placeholder="regForm.userType === 'EMPLOYER' ? '联系手机号（必填）' : '手机号（选填）'" placeholder-class="ph" />
         </view>
         <view class="field">
           <uni-icons type="locked" size="18" color="#8B839B" />
@@ -84,7 +92,7 @@
 import { reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { http } from '@/utils/request'
-import { setTokens, setUserInfo, clearAuth, isLogin } from '@/utils/auth'
+import { setTokens, setUserInfo, isLogin, getUserInfo } from '@/utils/auth'
 
 const isRegister = ref(false)
 const loading = ref(false)
@@ -98,6 +106,8 @@ const regForm = reactive({
   college: '',
   major: '',
   phone: '',
+  unitType: '',
+  contactName: '',
   password: '',
   confirm: ''
 })
@@ -113,20 +123,26 @@ function toggleMode() {
 }
 
 function redirectByType(userType) {
-  const t = userType || (uni.getStorageSync('ws_user_info') || {}).userType
+  const t = userType || (getUserInfo() || {}).userType
   if (t === 'STUDENT') {
     uni.reLaunch({ url: '/pages/index/index' })
   } else if (t === 'EMPLOYER') {
     uni.reLaunch({ url: '/pages/employer/index' })
   } else {
-    clearAuth()
     uni.showToast({ title: '管理端请使用电脑访问', icon: 'none' })
+    uni.reLaunch({ url: '/pages/index/index' })
   }
 }
 
 async function doLogin() {
   if (!form.username || !form.password) {
     return uni.showToast({ title: '请输入用户名和密码', icon: 'none' })
+  }
+  if (form.username.length < 3 || form.username.length > 50) {
+    return uni.showToast({ title: '登录名长度须为 3-50 位', icon: 'none' })
+  }
+  if (form.password.length < 6 || form.password.length > 32) {
+    return uni.showToast({ title: '密码长度须为 6-32 位', icon: 'none' })
   }
   loading.value = true
   try {
@@ -164,6 +180,11 @@ async function doRegister() {
   if (regForm.password !== regForm.confirm) {
     return uni.showToast({ title: '两次密码不一致', icon: 'none' })
   }
+  if (regForm.userType === 'EMPLOYER') {
+    if (!phone) return uni.showToast({ title: '请填写联系手机号', icon: 'none' })
+    if (!(regForm.unitType || '').trim()) return uni.showToast({ title: '请填写单位类型', icon: 'none' })
+    if (!(regForm.contactName || '').trim()) return uni.showToast({ title: '请填写联系人姓名', icon: 'none' })
+  }
   if (phone && !/^1[3-9]\d{9}$/.test(phone)) {
     return uni.showToast({ title: '手机号格式不正确', icon: 'none' })
   }
@@ -187,8 +208,9 @@ async function doRegister() {
       payload.major = (regForm.major || '').trim()
     } else {
       payload.unitName = nickname
-      payload.contactName = nickname
-      payload.contactPhone = phone || null
+      payload.unitType = (regForm.unitType || '').trim()
+      payload.contactName = (regForm.contactName || '').trim()
+      payload.contactPhone = phone
     }
     await http.post('/auth/register', payload)
     uni.showToast({ title: '注册成功，请登录', icon: 'success' })
@@ -356,11 +378,4 @@ async function doRegister() {
   border-color: rgba(174, 150, 220, 0.4);
 }
 
-.demo-tip {
-  display: block;
-  margin-top: 32rpx;
-  text-align: center;
-  font-size: 22rpx;
-  color: $info;
-}
 </style>

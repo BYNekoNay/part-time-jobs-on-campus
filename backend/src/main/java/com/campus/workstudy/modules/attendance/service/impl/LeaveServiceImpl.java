@@ -11,8 +11,10 @@ import com.campus.workstudy.modules.attendance.dto.LeaveAuditRequest;
 import com.campus.workstudy.modules.attendance.dto.LeaveCreateRequest;
 import com.campus.workstudy.modules.attendance.entity.WorkAttendance;
 import com.campus.workstudy.modules.attendance.entity.WorkLeaveRequest;
+import com.campus.workstudy.modules.attendance.entity.WorkWorkhour;
 import com.campus.workstudy.modules.attendance.mapper.WorkAttendanceMapper;
 import com.campus.workstudy.modules.attendance.mapper.WorkLeaveRequestMapper;
+import com.campus.workstudy.modules.attendance.mapper.WorkWorkhourMapper;
 import com.campus.workstudy.modules.attendance.service.LeaveService;
 import com.campus.workstudy.modules.attendance.vo.LeaveVO;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
@@ -44,6 +46,7 @@ public class LeaveServiceImpl implements LeaveService {
     private static final String LEAVE_APPROVED = "LEAVE_APPROVED";
 
     private final WorkLeaveRequestMapper leaveMapper;
+    private final WorkWorkhourMapper workhourMapper;
     private final WorkAttendanceMapper attendanceMapper;
     private final EmploymentMapper employmentMapper;
     private final JobPositionMapper jobPositionMapper;
@@ -95,7 +98,7 @@ public class LeaveServiceImpl implements LeaveService {
     }
 
     @Override
-    public Page<LeaveVO> page(Long userId, String userType, Long page, Long size) {
+    public Page<LeaveVO> page(Long userId, String userType, String status, Long page, Long size) {
         var wrapper = Wrappers.<WorkLeaveRequest>lambdaQuery();
         if (ROLE_STUDENT.equals(userType)) {
             wrapper.eq(WorkLeaveRequest::getStudentId, resolveStudentId(userId));
@@ -106,7 +109,8 @@ public class LeaveServiceImpl implements LeaveService {
             }
             wrapper.in(WorkLeaveRequest::getEmploymentId, empIds);
         }
-        wrapper.orderByDesc(WorkLeaveRequest::getId);
+        wrapper.eq(org.springframework.util.StringUtils.hasText(status), WorkLeaveRequest::getStatus, status)
+                .orderByDesc(WorkLeaveRequest::getId);
         Page<WorkLeaveRequest> paged = leaveMapper.selectPage(new Page<>(page, size), wrapper);
         List<LeaveVO> records = toVOList(paged.getRecords());
         Page<LeaveVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
@@ -176,6 +180,13 @@ public class LeaveServiceImpl implements LeaveService {
                     // 并发已存在则跳过
                 }
             }
+            // 联动当日工时：待确认的日工时清零，避免请假日仍计薪
+            workhourMapper.update(null, new LambdaUpdateWrapper<WorkWorkhour>()
+                    .eq(WorkWorkhour::getEmploymentId, leave.getEmploymentId())
+                    .eq(WorkWorkhour::getStatPeriod, "DAY")
+                    .eq(WorkWorkhour::getPeriodStart, d)
+                    .eq(WorkWorkhour::getConfirmStatus, "PENDING")
+                    .set(WorkWorkhour::getWorkHours, java.math.BigDecimal.ZERO));
         }
     }
 
