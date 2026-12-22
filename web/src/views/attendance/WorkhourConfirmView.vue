@@ -12,6 +12,7 @@
           <el-select v-model="statusFilter" placeholder="状态" clearable class="sel" @change="reload">
             <el-option v-for="(v, k) in WORKHOUR_CONFIRM" :key="k" :label="v.label" :value="k" />
           </el-select>
+          <el-date-picker v-model="refDate" type="date" value-format="YYYY-MM-DD" placeholder="参考日期(默认今天)" class="date" @change="reload" />
         </div>
       </div>
     </template>
@@ -66,6 +67,7 @@ import { whStatus, WORKHOUR_CONFIRM } from '@/utils/constants'
 
 const period = ref('DAY')
 const statusFilter = ref('PENDING')
+const refDate = ref('')
 const list = ref([])
 const total = ref(0)
 const loading = ref(false)
@@ -78,6 +80,7 @@ async function load() {
   try {
     const params = { period: period.value, page: pagination.current, size: pagination.size }
     if (statusFilter.value) params.status = statusFilter.value
+    if (refDate.value) params.date = refDate.value
     const res = await queryWorkhours(params)
     list.value = res.data.records || []
     total.value = Number(res.data.total)
@@ -119,6 +122,7 @@ onMounted(load)
 .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .filters { display: flex; gap: 12px; align-items: center; }
 .sel { width: 140px; }
+.date { width: 180px; }
 .hl { color: var(--primary-deep); font-weight: 600; }
 .pager { display: flex; justify-content: center; margin-top: 16px; }
 .muted { color: var(--el-text-color-regular); font-size: 13px; }

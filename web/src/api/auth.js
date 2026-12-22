@@ -8,6 +8,8 @@ export const refreshToken = (refreshToken) => request.post('/auth/refresh', { re
 
 export const getProfile = () => request.get('/auth/profile')
 
+export const updateProfile = (data) => request.put('/auth/profile', data)
+
 export const changePassword = (data) => request.put('/auth/password', data)
 
 export const getPermissions = () => request.get('/auth/permissions')

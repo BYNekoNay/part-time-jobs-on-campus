@@ -39,6 +39,28 @@
       >
         {{ s.label }}
       </view>
+      <view class="settle-chip more" :class="{ active: filterVisible || hasExtraFilter }" @click="filterVisible = !filterVisible">
+        {{ filterVisible ? '收起筛选' : '地点/薪资筛选' }}
+      </view>
+    </view>
+
+    <view v-if="filterVisible" class="filter-panel">
+      <view class="filter-field">
+        <text class="filter-label">工作地点</text>
+        <input v-model="query.workLocation" class="filter-input" placeholder="如：图书馆 / 行政楼" confirm-type="search" @confirm="onSearch" />
+      </view>
+      <view class="filter-field">
+        <text class="filter-label">薪资区间</text>
+        <view class="salary-inputs">
+          <input v-model="query.minSalary" class="filter-input num" type="digit" placeholder="最低" />
+          <text class="filter-sep">—</text>
+          <input v-model="query.maxSalary" class="filter-input num" type="digit" placeholder="最高" />
+        </view>
+      </view>
+      <view class="filter-actions">
+        <view class="filter-btn ghost" @click="clearExtra"><text class="filter-btn-text ghost-text">清空</text></view>
+        <view class="filter-btn" @click="onSearch"><text class="filter-btn-text">应用筛选</text></view>
+      </view>
     </view>
 
     <view v-if="loading" class="loading">
@@ -65,7 +87,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { onLoad, onShow, onReachBottom } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -83,8 +105,14 @@ const hasMore = ref(true)
 
 const query = reactive({
   categoryId: null,
-  settlementType: null
+  settlementType: null,
+  workLocation: '',
+  minSalary: '',
+  maxSalary: ''
 })
+
+const filterVisible = ref(false)
+const hasExtraFilter = computed(() => !!(query.workLocation.trim() || query.minSalary !== '' || query.maxSalary !== ''))
 
 const settleOptions = [
   { label: '全部', value: null },
@@ -120,6 +148,9 @@ async function fetchList() {
     if (keyword.value.trim()) params.keyword = keyword.value.trim()
     if (query.categoryId) params.categoryId = query.categoryId
     if (query.settlementType) params.settlementType = query.settlementType
+    if (query.workLocation.trim()) params.workLocation = query.workLocation.trim()
+    if (query.minSalary !== '' && query.minSalary != null) params.minSalary = Number(query.minSalary)
+    if (query.maxSalary !== '' && query.maxSalary != null) params.maxSalary = Number(query.maxSalary)
     const res = await searchJobs(params)
     const data = res.data || {}
     const records = data.records || []
@@ -146,6 +177,21 @@ function loadMore() {
 }
 
 function onSearch() {
+  const min = query.minSalary === '' ? null : Number(query.minSalary)
+  const max = query.maxSalary === '' ? null : Number(query.maxSalary)
+  if ((min != null && (Number.isNaN(min) || min < 0)) || (max != null && (Number.isNaN(max) || max < 0))) {
+    return uni.showToast({ title: '薪资须为非负数字', icon: 'none' })
+  }
+  if (min != null && max != null && min > max) {
+    return uni.showToast({ title: '最低薪资不能大于最高薪资', icon: 'none' })
+  }
+  refresh()
+}
+
+function clearExtra() {
+  query.workLocation = ''
+  query.minSalary = ''
+  query.maxSalary = ''
   refresh()
 }
 
@@ -267,6 +313,45 @@ onReachBottom(() => {
   font-weight: 700;
   border-bottom-color: $primary;
 }
+
+.settle-chip.more { margin-left: auto; }
+
+.filter-panel {
+  margin-top: 16rpx;
+  padding: 24rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  box-shadow: 0 6rpx 20rpx rgba(90, 70, 140, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.filter-field { display: flex; align-items: center; gap: 16rpx; }
+.filter-label { font-size: 24rpx; color: $info; flex-shrink: 0; width: 120rpx; }
+.filter-input {
+  flex: 1;
+  background: $bg-page;
+  border-radius: 12rpx;
+  padding: 14rpx 20rpx;
+  font-size: 26rpx;
+  color: $ink;
+}
+.salary-inputs { flex: 1; display: flex; align-items: center; gap: 12rpx; }
+.filter-input.num { text-align: center; }
+.filter-sep { color: $info; }
+.filter-actions { display: flex; gap: 16rpx; }
+.filter-btn {
+  flex: 1;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #C3ADE8, #AE96DC);
+  border-radius: 999rpx;
+}
+.filter-btn.ghost { background: $primary-soft-2; }
+.filter-btn-text { font-size: 26rpx; color: #fff; }
+.filter-btn-text.ghost-text { color: $primary-deep; }
 
 .job-list {
   margin-top: 24rpx;

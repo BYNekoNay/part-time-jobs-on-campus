@@ -2,7 +2,7 @@
 
 A full-stack management platform for university work-study programs, covering job publishing, applications, attendance & work-hour confirmation, salary settlement, deposits, reputation & arbitration, and disputes.
 
-- **Backend**: Spring Boot 3.3.5, Java 17, MyBatis-Plus 3.5.7, MySQL 8.0, Redis 7, Flyway, JJWT 0.12.6, Knife4j 4.4.0 — custom `AuthInterceptor` + `@RequireRole` / `@RequirePermission` + service-layer ownership checks, BCrypt password hashing
+- **Backend**: Spring Boot 3.3.5, Java 17, MyBatis-Plus 3.5.7, MySQL 8.0, Redis 7, Flyway, JJWT 0.12.6, Knife4j 4.4.0 — custom `AuthInterceptor` + `@RequireRole` role checks + service-layer ownership checks (`@RequirePermission` reserved, not enforced yet), BCrypt password hashing
 - **Web**: Vue 3 + Vite + Element Plus + ECharts (student / employer / admin portals)
 - **Mobile H5**: uni-app (Vue 3 + Vite) for students and employers
 
@@ -22,11 +22,16 @@ A full-stack management platform for university work-study programs, covering jo
 ### 1. Database
 
 ```bash
-mysql -u root -p -e "CREATE DATABASE work_study DEFAULT CHARACTER SET utf8mb4;"
-mysql -u root -p work_study < docs/sql/seed.sql
+# 1) Create database and the least-privilege account (replace <STRONG_PASSWORD> in the script first)
+mysql -u root -p < deploy/db_init.sql
+
+# 2) Start the backend once (see "Run" below) so Flyway creates the schema, then stop it
+
+# 3) Optional demo data (local only), after V1/V2 migrations have run
+mysql -h127.0.0.1 -uwork_app -p work_study < docs/sql/seed.sql
 ```
 
-Schema is managed by Flyway on backend startup:
+Schema is managed by Flyway on backend startup (do NOT import the seed into an empty database before tables exist):
 - Fresh database: runs `V1__init_schema.sql` (all `CREATE TABLE IF NOT EXISTS`, no `DROP`) then `V2__upgrade_existing_schema.sql`.
 - Existing database: `baseline-on-migrate: true` with `baseline-version: 1`, so V1 is skipped and only V2 (idempotent conditional column/index additions) runs without deleting data.
 
@@ -37,8 +42,9 @@ Inject via environment variables (see `backend/src/main/resources/application.ym
 ### 3. Run
 
 ```bash
-# Backend
-cd backend && mvn -o spring-boot:run
+# Backend (local dev; JWT_SECRET must be >= 32 bytes, the 40-char value below is a demo placeholder)
+cd backend
+SPRING_PROFILES_ACTIVE=dev DB_USERNAME=work_app DB_PASSWORD=your-password JWT_SECRET=dev-only-0123456789abcdef0123456789abcdef mvn spring-boot:run
 
 # Web
 cd web && npm install && npm run dev

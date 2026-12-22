@@ -39,11 +39,12 @@
             <el-tag :type="jobStatus(row.status).type">{{ jobStatus(row.status).label }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="270" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'PUBLISHED'" size="small" type="primary" plain @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="row.status === 'PENDING_REVIEW'" size="small" type="primary" plain @click="openEdit(row)">编辑</el-button>
             <el-button v-if="row.status === 'PUBLISHED'" size="small" type="warning" plain @click="offline(row)">下架</el-button>
             <el-button v-if="row.status === 'REJECTED'" size="small" plain @click="openEdit(row)">修改重发</el-button>
+            <el-button v-if="['PENDING_REVIEW', 'REJECTED', 'OFFLINE'].includes(row.status)" size="small" type="danger" plain @click="removeJob(row)">删除</el-button>
             <el-button size="small" @click="viewDetail(row)">详情</el-button>
           </template>
         </el-table-column>
@@ -156,7 +157,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { searchJobs, createJob, updateJob, offlineJob, listCategories, getJob } from '@/api/job'
+import { searchJobs, createJob, updateJob, offlineJob, deleteJob, listCategories, getJob } from '@/api/job'
 import { getDepositBalance } from '@/api/deposit'
 import { getProfile } from '@/api/auth'
 import { settle, jobStatus, JOB_STATUS } from '@/utils/constants'
@@ -317,6 +318,18 @@ async function offline(row) {
   await offlineJob(row.id)
   ElMessage.success('已下架')
   reload()
+}
+
+async function removeJob(row) {
+  await ElMessageBox.confirm(
+    `确定删除岗位「${row.jobName}」吗？删除后不可恢复，已缴保证金将退回可用余额；存在在途报名或生效雇佣的岗位无法删除。`,
+    '删除岗位',
+    { type: 'warning', confirmButtonText: '删除', confirmButtonClass: 'el-button--danger' }
+  )
+  await deleteJob(row.id)
+  ElMessage.success('岗位已删除，保证金已退回')
+  reload()
+  loadBalance()
 }
 
 async function viewDetail(row) {

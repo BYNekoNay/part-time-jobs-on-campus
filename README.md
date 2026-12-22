@@ -5,7 +5,7 @@
 - 后端：Spring Boot 3.3 · Java 17 · MyBatis-Plus · MySQL 8 · Redis · JWT · Flyway
 - PC 端：Vue 3 · Vite 5 · Element Plus · Pinia · ECharts
 - 移动端：uni-app（Vue 3，H5 / 小程序 / App）
-- 版本：1.4.1
+- 版本：1.4.2
 
 ## 目录结构
 
@@ -22,14 +22,14 @@ scripts/   手工冒烟脚本（凭据通过环境变量注入）
 
 ### 1. 数据库
 
-1. 准备 MySQL 8 与 Redis，用 root 执行 `deploy/db_init.sql`（先将其中的 `<DB_PASSWORD>` 替换为自设强口令）创建空库 `work_study` 与最小权限账号 `work_dev`。
+1. 准备 MySQL 8 与 Redis，用 root 执行 `deploy/db_init.sql`（先将其中的 `<STRONG_PASSWORD>` 替换为自设强口令）创建空库 `work_study` 与最小权限账号 `work_app`。
 2. 无需手工建表：应用启动时 Flyway 自动执行 `backend/src/main/resources/db/migration/V1__init_schema.sql`（空库全量建表 + 幂等 `IF NOT EXISTS`）与 `V2__upgrade_existing_schema.sql`（旧库基线到 V1 后仅执行 V2，条件补列不删数据）。
-3. 可选演示数据（仅本地）：确认 `V1/V2` 已迁移后，使用 `work_dev` 账号导入 `docs/sql/seed.sql`：
+3. 可选演示数据（仅本地）：先按下方「启动」运行一次后端完成 `V1/V2` 迁移，再使用 `work_app` 账号导入 `docs/sql/seed.sql`：
    ```bash
-   mysql -h127.0.0.1 -uwork_dev -p work_study < docs/sql/seed.sql
+   mysql -h127.0.0.1 -uwork_app -p work_study < docs/sql/seed.sql
    ```
    种子账号：管理员 `admin`、学生 `stu01/stu02/stu03`、单位 `lib01/lab01/corp01/office01`（待审核），演示口令统一为 `Campus@2026`（种子内已写入可登录的 BCrypt 密文，仅用于本地演示，生产环境请勿导入）。
-4. 演示路径：用 `admin` 登录 → 「保证金管理」给单位充值（如 lib01 对应单位 ID=1 充值 500）→ 用 `lib01` 登录发布岗位 → `admin` 审核通过 → `stu01` 报名 → `lib01` 审核（通过/拒绝）→ `stu01` 24 小时内确认录用 → 签到/签退 → `lib01` 确认工时 → 生成工资单并提交 → `admin` 审核并发放（填凭证附件 ID）→ `stu01` 确认收款。
+4. 演示路径：种子已含各单位初始充值 500 与按公式扣减的发岗保证金（S 档 5%，见 seed.sql 第 9 节注释），可直接演示。用 `admin` 登录 → 「保证金管理」查看流水/按需充值 → 用 `lib01` 登录发布岗位（创建即按公式扣保证金）→ `admin` 审核通过 → `stu01` 报名 → `lib01` 审核（通过/拒绝）→ `stu01` 24 小时内确认录用 → 签到/签退 → `lib01` 确认工时 → 生成工资单并提交 → `admin` 审核并发放（填凭证附件 ID）→ `stu01` 确认收款。
 
 ### 2. 环境变量
 
@@ -46,9 +46,9 @@ scripts/   手工冒烟脚本（凭据通过环境变量注入）
 ### 3. 启动
 
 ```bash
-# 后端（本地开发示例）
+# 后端（本地开发示例；JWT_SECRET 须 ≥32 字节，下例为 40 字符演示值，请自行替换）
 cd backend
-SPRING_PROFILES_ACTIVE=dev DB_USERNAME=work_dev DB_PASSWORD=你的密码 JWT_SECRET=至少32字节的随机串 mvn spring-boot:run
+SPRING_PROFILES_ACTIVE=dev DB_USERNAME=work_app DB_PASSWORD=你的密码 JWT_SECRET=dev-only-0123456789abcdef0123456789abcdef mvn spring-boot:run
 
 # PC 前端
 cd web && npm install && npm run dev

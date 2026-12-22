@@ -1,7 +1,7 @@
 <template>
   <view class="page">
-    <!-- 用户信息 -->
-    <view class="user-card">
+    <!-- 用户信息（点击编辑资料） -->
+    <view class="user-card" @click="openEdit">
       <view class="user-avatar bubble">
         <text class="avatar-text">{{ avatarText }}</text>
       </view>
@@ -13,7 +13,7 @@
         <text class="user-account">@{{ profile.username }}</text>
         <text v-if="profile.phone" class="user-phone">{{ profile.phone }}</text>
       </view>
-      <uni-icons type="right" :size="18" color="#B9B0C9" />
+      <uni-icons type="compose" :size="20" color="#FFFFFF" />
     </view>
 
     <!-- 个人档案 -->
@@ -110,6 +110,72 @@
       </view>
     </view>
 
+    <!-- 编辑资料弹层 -->
+    <view v-if="editVisible" class="mask" @click="editVisible = false">
+      <view class="sheet" @click.stop>
+        <view class="sheet-head">
+          <text class="sheet-title">编辑资料</text>
+          <text class="sheet-close" @click="editVisible = false"><uni-icons type="closeempty" :size="20" color="#8B839B" /></text>
+        </view>
+        <view class="sheet-body">
+          <view class="field">
+            <text class="field-label">昵称</text>
+            <input v-model="editForm.nickname" class="field-input" placeholder="请输入昵称" maxlength="30" />
+          </view>
+          <view class="field">
+            <text class="field-label">手机号</text>
+            <input v-model="editForm.phone" class="field-input" type="number" placeholder="11 位手机号" maxlength="11" />
+          </view>
+          <view class="field">
+            <text class="field-label">邮箱</text>
+            <input v-model="editForm.email" class="field-input" placeholder="选填" maxlength="60" />
+          </view>
+          <block v-if="profile.userType === 'STUDENT'">
+            <view class="field">
+              <text class="field-label">姓名</text>
+              <input v-model="editForm.name" class="field-input" maxlength="30" />
+            </view>
+            <view class="field">
+              <text class="field-label">学院</text>
+              <input v-model="editForm.college" class="field-input" maxlength="50" />
+            </view>
+            <view class="field">
+              <text class="field-label">专业</text>
+              <input v-model="editForm.major" class="field-input" maxlength="50" />
+            </view>
+            <view class="field">
+              <text class="field-label">空闲时间</text>
+              <input v-model="editForm.freeTime" class="field-input" placeholder="如：周一至周五 18:00-21:00" maxlength="100" />
+            </view>
+            <view class="field">
+              <text class="field-label">兴趣爱好</text>
+              <input v-model="editForm.hobbies" class="field-input" placeholder="多个用逗号分隔" maxlength="100" />
+            </view>
+          </block>
+          <block v-else-if="profile.userType === 'EMPLOYER'">
+            <view v-if="profile.profile && profile.profile.status !== 'APPROVED'" class="edit-tip">
+              <text class="edit-tip-text">单位尚未审核通过，联系人信息请到「单位档案」页修改重提</text>
+            </view>
+            <block v-else>
+              <view class="field">
+                <text class="field-label">联系人</text>
+                <input v-model="editForm.contactName" class="field-input" maxlength="30" />
+              </view>
+              <view class="field">
+                <text class="field-label">联系电话</text>
+                <input v-model="editForm.contactPhone" class="field-input" maxlength="20" />
+              </view>
+            </block>
+          </block>
+        </view>
+        <view class="sheet-foot">
+          <view class="submit-btn" :class="{ disabled: editSubmitting }" @click="submitEdit">
+            <text class="submit-btn-text">{{ editSubmitting ? '保存中...' : '保存资料' }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <TabBar current="profile" />
   </view>
 </template>
@@ -118,7 +184,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import TabBar from '@/components/TabBar.vue'
-import { getProfile, changePassword, logout } from '@/api/auth'
+import { getProfile, changePassword, logout, updateProfile } from '@/api/auth'
 import { getUserInfo, clearAuth } from '@/utils/auth'
 import { guardPage } from '@/utils/guard'
 
@@ -126,6 +192,60 @@ const profile = ref({})
 const pwdVisible = ref(false)
 const submitting = ref(false)
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
+
+const editVisible = ref(false)
+const editSubmitting = ref(false)
+const editForm = reactive({
+  nickname: '', phone: '', email: '',
+  name: '', college: '', major: '', freeTime: '', hobbies: '',
+  contactName: '', contactPhone: ''
+})
+
+function openEdit() {
+  const u = profile.value || {}
+  const p = u.profile || {}
+  editForm.nickname = u.nickname || ''
+  editForm.phone = u.phone || ''
+  editForm.email = u.email || ''
+  editForm.name = p.name || ''
+  editForm.college = p.college || ''
+  editForm.major = p.major || ''
+  editForm.freeTime = p.freeTime || ''
+  editForm.hobbies = p.hobbies || ''
+  editForm.contactName = p.contactName || ''
+  editForm.contactPhone = p.contactPhone || ''
+  editVisible.value = true
+}
+
+async function submitEdit() {
+  if (editForm.phone && !/^1\d{10}$/.test(editForm.phone)) {
+    return uni.showToast({ title: '手机号须为 11 位数字', icon: 'none' })
+  }
+  editSubmitting.value = true
+  try {
+    const payload = { nickname: editForm.nickname, phone: editForm.phone, email: editForm.email }
+    if (profile.value.userType === 'STUDENT') {
+      Object.assign(payload, {
+        name: editForm.name, college: editForm.college, major: editForm.major,
+        freeTime: editForm.freeTime, hobbies: editForm.hobbies
+      })
+    } else if (profile.value.userType === 'EMPLOYER' && profile.value.profile?.status === 'APPROVED') {
+      Object.assign(payload, { contactName: editForm.contactName, contactPhone: editForm.contactPhone })
+    }
+    await updateProfile(payload)
+    uni.showToast({ title: '资料已更新', icon: 'success' })
+    editVisible.value = false
+    const res = await getProfile()
+    profile.value = res.data || {}
+    const u = getUserInfo()
+    if (u) {
+      u.nickname = profile.value.nickname
+      uni.setStorageSync('ws_user_info', u)
+    }
+  } catch (e) { /* toast 已抛 */ } finally {
+    editSubmitting.value = false
+  }
+}
 
 const roleText = computed(() => {
   const t = profile.value.userType
@@ -294,6 +414,9 @@ onShow(() => {
   flex-shrink: 0;
 }
 .menu-text { flex: 1; font-size: 28rpx; color: $ink; }
+
+.edit-tip { padding: 16rpx 20rpx; background: #FDF3DD; border-radius: $radius-base; }
+.edit-tip-text { font-size: 24rpx; color: $cream-deep; line-height: 1.6; }
 
 .logout-btn {
   margin-top: 32rpx;
