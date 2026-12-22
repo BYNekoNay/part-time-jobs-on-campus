@@ -240,7 +240,7 @@ async function submitEdit() {
     const u = getUserInfo()
     if (u) {
       u.nickname = profile.value.nickname
-      uni.setStorageSync('ws_user_info', u)
+      uni.setStorageSync('ws_m_user_info', u)
     }
   } catch (e) { /* toast 已抛 */ } finally {
     editSubmitting.value = false
@@ -335,7 +335,7 @@ onShow(() => {
       const u = getUserInfo()
       if (u) {
         u.nickname = profile.value.nickname
-        uni.setStorageSync('ws_user_info', u)
+        uni.setStorageSync('ws_m_user_info', u)
       }
     })
     .catch(() => { /* toast 已抛 */ })

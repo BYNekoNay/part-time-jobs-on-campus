@@ -1,7 +1,9 @@
+// 键名带 m_ 端前缀：生产 nginx 同域下 Web（/）与移动 H5（/m/）共享 localStorage，
+// 两端 token/userInfo 键必须隔离，避免同浏览器切换两端时读到对方登录态串号。
 const KEYS = {
-  access: 'ws_access_token',
-  refresh: 'ws_refresh_token',
-  user: 'ws_user_info'
+  access: 'ws_m_access_token',
+  refresh: 'ws_m_refresh_token',
+  user: 'ws_m_user_info'
 }
 
 // uni-app H5 的 storage 底层即 localStorage（JSON 序列化）。

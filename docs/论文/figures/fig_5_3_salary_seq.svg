@@ -61,10 +61,10 @@
     <line x1="325" y1="540" x2="561" y2="540" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <text x="335" y="532">15. audit（状态=已审核）</text>
     <line x1="565" y1="570" x2="943" y2="570" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-    <text x="575" y="562">16. 更新结算单状态，通知单位发放</text>
+    <text x="575" y="562">16. 更新结算单状态，待管理员发放</text>
 
-    <line x1="90" y1="610" x2="321" y2="610" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-    <text x="100" y="602">17. POST /api/v1/salaries/{id}/pay（发放+凭证）</text>
+    <line x1="805" y1="610" x2="325" y2="610" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="430" y="602">17. POST /api/v1/salaries/{id}/pay（管理员发放+凭证）</text>
     <line x1="325" y1="640" x2="561" y2="640" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <text x="335" y="632">18. pay（状态=已发放，记录凭证）</text>
     <line x1="565" y1="670" x2="94" y2="670" stroke="#d97706" stroke-width="1.5" marker-end="url(#arrowDash)"/>

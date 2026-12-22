@@ -27,7 +27,7 @@
     <line x1="500" y1="656" x2="500" y2="682" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <rect x="330" y="686" width="340" height="44" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="500" y="713">生成工资结算单（工时 × 单价 − 扣除）</text>
     <line x1="500" y1="730" x2="500" y2="756" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-    <rect x="330" y="760" width="340" height="44" rx="8" fill="#fef6e7" stroke="#d97706"/><text x="500" y="787">管理员审核结算单 → 单位发放（登记凭证编号）</text>
+    <rect x="330" y="760" width="340" height="44" rx="8" fill="#fef6e7" stroke="#d97706"/><text x="500" y="787">管理员审核结算单并发放（登记凭证编号）</text>
     <line x1="500" y1="804" x2="500" y2="830" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <rect x="330" y="834" width="340" height="44" rx="8" fill="#eefbf3" stroke="#16a34a"/><text x="500" y="861">学生确认收款 / 双向信誉评价</text>
     <line x1="500" y1="878" x2="500" y2="906" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
