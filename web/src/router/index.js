@@ -26,8 +26,10 @@ const ROLE_PATHS = {
   '/reputation': ['STUDENT', 'EMPLOYER'],
   '/dispute': ['STUDENT', 'EMPLOYER'],
   '/notices': ['STUDENT', 'EMPLOYER'],
-  '/messages': ['STUDENT', 'EMPLOYER'],
+  '/messages': ['STUDENT', 'EMPLOYER', 'ADMIN'],
   '/admin-notices': ['ADMIN'],
+  '/admin-students': ['ADMIN'],
+  '/admin-blacklist': ['ADMIN'],
   '/admin-deposit': ['ADMIN'],
   '/admin-application-appeals': ['ADMIN'],
   '/admin-workhour-appeals': ['ADMIN'],
@@ -245,6 +247,18 @@ const routes = [
         name: 'AdminNotices',
         component: () => import('@/views/notice/AdminNoticeView.vue'),
         meta: { title: '公告管理' }
+      },
+      {
+        path: 'admin-students',
+        name: 'AdminStudents',
+        component: () => import('@/views/admin/AdminStudentsView.vue'),
+        meta: { title: '学生账号管理' }
+      },
+      {
+        path: 'admin-blacklist',
+        name: 'AdminBlacklist',
+        component: () => import('@/views/admin/AdminBlacklistView.vue'),
+        meta: { title: '黑名单管理' }
       }
     ]
   },

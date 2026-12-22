@@ -131,7 +131,7 @@ const employers = ref([])
 const adjustVisible = ref(false)
 const submitting = ref(false)
 const form = reactive({ employerId: null, action: 'recharge', amount: null, relateBiz: '', remark: '' })
-const needBiz = computed(() => ['freeze', 'unfreeze', 'deduct'].includes(form.action))
+const needBiz = computed(() => true)
 
 const typeLabel = (v) => (RECORD_TYPES.find((t) => t.value === v) || { label: v }).label
 
@@ -193,13 +193,14 @@ async function submitAdjust() {
     return
   }
   const action = ACTIONS.find((a) => a.value === form.action)
+  if (!String(form.relateBiz || '').trim()) form.relateBiz = form.action.toUpperCase() + '_' + Date.now()
   await ElMessageBox.confirm(`确认为单位「ID:${form.employerId}」执行【${action.label}】¥${form.amount}？`, '确认', { type: 'warning' })
   submitting.value = true
   try {
     await API_MAP[form.action]({
       employerId: form.employerId,
       amount: form.amount,
-      relateBiz: form.relateBiz || undefined,
+      relateBiz: form.relateBiz,
       remark: form.remark || action.label
     })
     ElMessage.success('操作成功')

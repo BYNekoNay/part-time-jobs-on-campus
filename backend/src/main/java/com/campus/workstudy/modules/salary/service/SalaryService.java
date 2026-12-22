@@ -31,4 +31,6 @@ public interface SalaryService {
     Page<SalaryAppealVO> pageAppeals(Long userId, String userType, String status, Long page, Long size);
 
     void auditAppeal(Long userId, Long appealId, SalaryAppealAuditRequest request);
+
+    String exportCsv(Long userId, String userType, String status, LocalDate start, LocalDate end);
 }

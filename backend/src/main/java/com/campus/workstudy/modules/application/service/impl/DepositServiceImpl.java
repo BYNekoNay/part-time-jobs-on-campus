@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.application.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -81,27 +82,34 @@ public class DepositServiceImpl implements DepositService {
                 .eq(employerId != null, DepositRecord::getEmployerId, employerId)
                 .eq(StringUtils.hasText(recordType), DepositRecord::getRecordType, recordType)
                 .orderByDesc(DepositRecord::getId);
-        return depositRecordMapper.selectPage(new Page<>(page, size), wrapper);
+        return depositRecordMapper.selectPage(PageUtil.of(page, size), wrapper);
     }
 
     @Override
     public void adjust(Long adminUserId, Long employerId, String recordType, BigDecimal amount, String relateBiz, String remark) {
+        synchronized (("deposit:" + employerId).intern()) {
+            doAdjust(adminUserId, employerId, recordType, amount, relateBiz, remark);
+        }
+    }
+
+    private void doAdjust(Long adminUserId, Long employerId, String recordType, BigDecimal amount, String relateBiz, String remark) {
         if (employerId == null || employerProfileMapper.selectById(employerId) == null) {
             throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
         }
         if (amount == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "金额不能为空");
         }
+        if (!StringUtils.hasText(relateBiz)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "业务流水号 relateBiz 不能为空，用于防止重复入账");
+        }
         amount = amount.setScale(2, RoundingMode.HALF_UP);
         // 幂等：同一业务流水号 + 同一类型只入账一次
-        if (StringUtils.hasText(relateBiz)) {
-            Long dup = depositRecordMapper.selectCount(Wrappers.<DepositRecord>lambdaQuery()
-                    .eq(DepositRecord::getEmployerId, employerId)
-                    .eq(DepositRecord::getRecordType, recordType)
-                    .eq(DepositRecord::getRelateBiz, relateBiz));
-            if (dup > 0) {
-                return;
-            }
+        Long dup = depositRecordMapper.selectCount(Wrappers.<DepositRecord>lambdaQuery()
+                .eq(DepositRecord::getEmployerId, employerId)
+                .eq(DepositRecord::getRecordType, recordType)
+                .eq(DepositRecord::getRelateBiz, relateBiz));
+        if (dup > 0) {
+            return;
         }
         if (amount.signum() <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "金额必须大于 0");
@@ -145,9 +153,14 @@ public class DepositServiceImpl implements DepositService {
                 newFrozen = frozen;
             }
             case RECORD_REFUNDED -> {
-                // 退还岗位保证金：回到单位可用保证金账户
-                newAvailable = available.add(amount);
-                newFrozen = frozen;
+                // 退还保证金：若存在冻结金额则从冻结转入可用，否则退回岗位保证金到可用账户
+                if (frozen.compareTo(amount) >= 0) {
+                    newFrozen = frozen.subtract(amount);
+                    newAvailable = available.add(amount);
+                } else {
+                    newAvailable = available.add(amount);
+                    newFrozen = frozen;
+                }
             }
             default -> throw new BizException(ResultCode.BAD_REQUEST, "不支持的保证金操作类型: " + recordType);
         }
@@ -164,9 +177,9 @@ public class DepositServiceImpl implements DepositService {
     }
 
     @Override
-    public void recharge(Long adminUserId, Long employerId, BigDecimal amount, String remark) {
-        adjust(adminUserId, employerId, RECORD_RECHARGE, amount, null,
-                StringUtils.hasText(remark) ? remark : "管理员充值保证金");
+    public void recharge(Long adminUserId, Long employerId, BigDecimal amount, String relateBiz, String remark) {
+        adjust(adminUserId, employerId, RECORD_RECHARGE, amount, relateBiz,
+                StringUtils.hasText(remark) ? remark : "保证金充值");
     }
 
     @Override

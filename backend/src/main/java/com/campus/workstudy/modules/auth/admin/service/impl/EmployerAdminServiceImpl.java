@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.auth.admin.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -34,7 +35,7 @@ public class EmployerAdminServiceImpl implements EmployerAdminService {
         var wrapper = Wrappers.<EmployerProfile>lambdaQuery()
                 .eq(StringUtils.hasText(status), EmployerProfile::getStatus, status)
                 .orderByDesc(EmployerProfile::getId);
-        Page<EmployerProfile> paged = employerProfileMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<EmployerProfile> paged = employerProfileMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<EmployerAdminVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(paged.getRecords().stream().map(this::toVO).toList());
         return voPage;
@@ -50,18 +51,20 @@ public class EmployerAdminServiceImpl implements EmployerAdminService {
         if (!STATUS_PENDING.equals(profile.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核单位可审核");
         }
-        EmployerProfile update = new EmployerProfile();
-        update.setId(id);
-        if (Boolean.TRUE.equals(request.getApproved())) {
-            update.setStatus(STATUS_APPROVED);
-            update.setRejectReason(null);
-        } else {
-            update.setStatus(STATUS_REJECTED);
-            update.setRejectReason(request.getRejectReason());
+        boolean approved = Boolean.TRUE.equals(request.getApproved());
+        if (!approved && !StringUtils.hasText(request.getRejectReason())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "驳回必须填写原因");
         }
-        employerProfileMapper.updateById(update);
+        int rows = employerProfileMapper.update(null, new LambdaUpdateWrapper<EmployerProfile>()
+                .eq(EmployerProfile::getId, id)
+                .eq(EmployerProfile::getStatus, STATUS_PENDING)
+                .set(EmployerProfile::getStatus, approved ? STATUS_APPROVED : STATUS_REJECTED)
+                .set(EmployerProfile::getRejectReason, approved ? null : request.getRejectReason())
+                .set(EmployerProfile::getAuditTime, java.time.LocalDateTime.now()));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "单位状态已变化，请刷新后重试");
+        }
         if (messageService != null) {
-            boolean approved = Boolean.TRUE.equals(request.getApproved());
             messageService.notifyEmployer(id, "EMPLOYER_AUDIT", "单位资质审核结果",
                     approved ? "你单位的资质审核已通过，可发布岗位。" : "你单位的资质审核被驳回：" + request.getRejectReason() + "，可修改资料后重新提交。",
                     id);
@@ -92,6 +95,8 @@ public class EmployerAdminServiceImpl implements EmployerAdminService {
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "单位状态已变化，请刷新后重试");
         }
+        messageService.notifyAdmins("EMPLOYER_AUDIT", "单位资料重新提交待审核",
+                "单位《" + profile.getUnitName() + "》修改资料后重新提交审核，请及时处理。", profile.getId());
     }
 
     private EmployerAdminVO toVO(EmployerProfile p) {

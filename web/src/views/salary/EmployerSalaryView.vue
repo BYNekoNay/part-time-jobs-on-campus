@@ -7,6 +7,8 @@
           <el-select v-model="statusFilter" placeholder="状态" clearable class="sel" @change="reload">
             <el-option v-for="(v, k) in SALARY_STATUS" :key="k" :label="v.label" :value="k" />
           </el-select>
+          <el-button @click="doExport">导出 CSV</el-button>
+          <el-button type="success" plain @click="doSelfRecharge">保证金充值</el-button>
         </div>
         <el-button type="primary" @click="openCreate">新增结算单</el-button>
       </div>
@@ -23,6 +25,9 @@
       </el-table-column>
       <el-table-column label="单价" width="80">
         <template #default="{ row }">¥{{ fmt(row.unitPrice) }}</template>
+      </el-table-column>
+      <el-table-column label="已发" width="90">
+        <template #default="{ row }">¥{{ fmt(row.paidAmount) }}</template>
       </el-table-column>
       <el-table-column label="实发" width="90">
         <template #default="{ row }"><span class="hl">¥{{ fmt(row.netAmount) }}</span></template>
@@ -80,6 +85,8 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getSalaries, createSalary, submitSalary } from '@/api/salary'
 import { getEmployments } from '@/api/employment'
+import { exportSalaries } from '@/api/salary'
+import { selfRechargeDeposit } from '@/api/deposit'
 import { salaryStatus, SALARY_STATUS } from '@/utils/constants'
 
 const list = ref([])
@@ -110,7 +117,7 @@ function onEmploymentChange(id) {
 async function loadEmployments() {
   loadingEmps.value = true
   try {
-    const res = await getEmployments({ status: 'ACTIVE' })
+    const res = await getEmployments({ page: 1, size: 100 })
     activeEmployments.value = res.data.records || []
   } finally {
     loadingEmps.value = false
@@ -130,6 +137,33 @@ async function load() {
   }
 }
 
+async function doSelfRecharge() {
+  const { value } = await ElMessageBox.prompt('请输入充值金额（元）', '保证金充值', {
+    inputPattern: /^\d+(\.\d{1,2})?$/,
+    inputErrorMessage: '请输入正确的金额',
+    inputPlaceholder: '例如 100'
+  })
+  await selfRechargeDeposit({ amount: Number(value), relateBiz: 'SELF_' + Date.now(), remark: '单位自助充值' })
+  ElMessage.success('充值成功')
+}
+
+async function doExport() {
+  try {
+    const params = {}
+    if (statusFilter.value) params.status = statusFilter.value
+    const blob = await exportSalaries(params)
+    const url = window.URL.createObjectURL(new Blob([blob]))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = '工资结算单.csv'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+  } catch (e) {
+    ElMessage.error('导出失败，请稍后重试')
+  }
+}
 function reload() { pagination.current = 1; load() }
 function onPage(page) { pagination.current = page; load() }
 function openCreate() {

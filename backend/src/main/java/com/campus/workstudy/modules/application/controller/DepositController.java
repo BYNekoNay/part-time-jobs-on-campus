@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import org.springframework.util.StringUtils;
 import java.util.List;
 
 @Tag(name = "保证金")
@@ -58,11 +59,23 @@ public class DepositController {
                 "frozen", depositService.frozenOf(employerId)));
     }
 
+    @Operation(summary = "单位自助充值保证金（演示环境模拟支付）")
+    @RequireRole({"EMPLOYER"})
+    @PostMapping("/self-recharge")
+    public Result<java.util.Map<String, Object>> selfRecharge(@Valid @RequestBody DepositAdjustRequest request) {
+        Long employerId = resolveEmployerId();
+        String biz = StringUtils.hasText(request.getRelateBiz()) ? request.getRelateBiz() : "SELF_" + System.currentTimeMillis();
+        depositService.recharge(UserContext.userId(), employerId, request.getAmount(), biz,
+                StringUtils.hasText(request.getRemark()) ? request.getRemark() : "单位自助充值");
+        return Result.ok(java.util.Map.of("available", depositService.balanceOf(employerId),
+                "frozen", depositService.frozenOf(employerId)));
+    }
+
     @Operation(summary = "管理员为单位充值保证金")
     @RequireRole({"ADMIN"})
     @PostMapping("/recharge")
     public Result<Void> recharge(@Valid @RequestBody DepositAdjustRequest request) {
-        depositService.recharge(UserContext.userId(), request.getEmployerId(), request.getAmount(), request.getRemark());
+        depositService.recharge(UserContext.userId(), request.getEmployerId(), request.getAmount(), request.getRelateBiz(), request.getRemark());
         return Result.ok();
     }
 

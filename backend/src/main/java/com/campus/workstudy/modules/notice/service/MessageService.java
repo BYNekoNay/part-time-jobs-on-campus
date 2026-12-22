@@ -11,6 +11,10 @@ public interface MessageService {
 
     void notifyEmployer(Long employerProfileId, String msgType, String title, String content, Long bizId);
 
+    void notifyAdmins(String msgType, String title, String content, Long bizId);
+
+    void notifyRoles(String targetType, String msgType, String title, String content, Long bizId);
+
     long unreadCount(Long userId);
 
     void markRead(Long userId, Long messageId);

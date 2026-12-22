@@ -46,6 +46,19 @@ public class SalaryController {
                 status, startDate, endDate, page, size));
     }
 
+    @Operation(summary = "导出工资结算单 CSV")
+    @GetMapping("/export")
+    public org.springframework.http.ResponseEntity<byte[]> export(@RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        String csv = salaryService.exportCsv(UserContext.userId(), UserContext.userType(), status, startDate, endDate);
+        byte[] body = ("\uFEFF" + csv).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=salaries.csv")
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/csv;charset=UTF-8"))
+                .body(body);
+    }
+
     @Operation(summary = "单位生成结算单")
     @RequireRole({"EMPLOYER"})
     @PostMapping

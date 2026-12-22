@@ -17,3 +17,5 @@ export const appealSalary = (id, data) => request.post(`/salaries/${id}/appeal`,
 export const getSalaryAppeals = (params) => request.get('/salaries/appeals', { params })
 
 export const auditSalaryAppeal = (id, data) => request.post(`/salaries/appeals/${id}/audit`, data)
+export const exportSalaries = (params) => request.get('/salaries/export', { params, responseType: 'blob' })
+

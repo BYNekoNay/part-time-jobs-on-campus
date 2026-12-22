@@ -69,7 +69,7 @@ CI 配置见 `.github/workflows/ci.yml`，push 到 `master`/`dev` 与 PR 时自�
 
 ## 文档索引
 
-- `docs/接口总表.md`：全部 93 个接口清单（随代码自动生成）
+- `docs/接口总表.md`：全部 107 个接口清单（随代码自动生成）
 - `docs/部署与回滚手册.md`：生产部署、环境变量、数据库迁移与回滚步骤
 - `docs/CHANGELOG.md`：版本变更记录
 - `docs/01_可行性研究报告.md` ~ `docs/05_详细设计说明书.md`、`docs/业务流程文档.md`、`docs/测试用例文档.md` 等原始设计资料

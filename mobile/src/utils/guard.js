@@ -26,7 +26,7 @@ export const ROLE_PATHS = {
   '/pages/notice/list': ['STUDENT', 'EMPLOYER']
 }
 
-const homeOf = (userType) => (userType === 'EMPLOYER' ? '/pages/employer/index' : '/pages/index/index')
+const homeOf = (userType) => (userType === 'EMPLOYER' ? '/pages/employer/index' : userType === 'STUDENT' ? '/pages/index/index' : '/pages/auth/login')
 
 function safeToast(title) {
   try {
@@ -51,6 +51,11 @@ function go(url) {
 export function guardPage(path) {
   const user = getUserInfo()
   if (!isLogin() || !user || !user.userType) {
+    go('/pages/auth/login')
+    return false
+  }
+  if (user.userType === 'ADMIN') {
+    safeToast('管理端请使用电脑访问')
     go('/pages/auth/login')
     return false
   }

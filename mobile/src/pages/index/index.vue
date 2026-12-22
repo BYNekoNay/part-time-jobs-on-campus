@@ -12,6 +12,7 @@
     <view class="quick-grid">
       <view v-for="q in quickEntries" :key="q.key" class="quick-item" @click="go(q.path)">
         <view class="quick-icon bubble" :style="{ background: q.bg }">
+          <view v-if="q.key === 'msg' && unread > 0" class="quick-badge">{{ unread > 99 ? '99+' : unread }}</view>
           <uni-icons :type="q.icon" :size="26" color="#fff" />
         </view>
         <text class="quick-text">{{ q.text }}</text>
@@ -60,6 +61,7 @@ import JobCard from '@/components/JobCard.vue'
 import { getUserInfo } from '@/utils/auth'
 import { searchJobs } from '@/api/job'
 import { getNotices } from '@/api/notice'
+import { getUnreadCount } from '@/api/message'
 import { fmtTime } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
 
@@ -82,6 +84,16 @@ const jobs = ref([])
 const loadingJobs = ref(false)
 const notices = ref([])
 const loadingNotices = ref(false)
+const unread = ref(0)
+
+async function loadUnread() {
+  try {
+    const res = await getUnreadCount({}, { silent: true })
+    unread.value = Number(res.data || 0) || 0
+  } catch (e) {
+    unread.value = 0
+  }
+}
 
 function go(path) {
   uni.navigateTo({ url: path })
@@ -115,6 +127,7 @@ onShow(() => {
   if (!guardPage('/pages/index/index')) return
   loadJobs()
   loadNotices()
+  loadUnread()
 })
 </script>
 
@@ -191,6 +204,7 @@ onShow(() => {
 }
 
 .quick-icon {
+  position: relative;
   width: 84rpx;
   height: 84rpx;
   color: #fff;
@@ -253,6 +267,21 @@ onShow(() => {
 .loading-text {
   color: $info;
   font-size: 26rpx;
+}
+.quick-badge {
+  position: absolute;
+  top: -10rpx;
+  right: -12rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  line-height: 32rpx;
+  text-align: center;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  background: #E2706A;
+  color: #fff;
+  font-size: 18rpx;
+  box-sizing: border-box;
 }
 </style>
 

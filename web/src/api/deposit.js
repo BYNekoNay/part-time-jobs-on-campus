@@ -17,3 +17,6 @@ export const refundDeposit = (data) => request.post('/deposits/refund', data)
 export const getDepositConfig = () => request.get('/deposits/config')
 
 export const updateDepositConfig = (data) => request.put('/deposits/config', data)
+
+export const selfRechargeDeposit = (data) => request.post('/deposits/self-recharge', data)
+

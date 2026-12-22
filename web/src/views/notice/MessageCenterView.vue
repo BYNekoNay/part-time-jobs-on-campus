@@ -35,14 +35,29 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import { getMessages, getUnreadCount, markAllRead, markMessageRead } from '@/api/notice'
 
 const MSG_TYPES = {
+  APPLICATION: { label: '报名', type: 'primary' },
   APPLICATION_REVIEW: { label: '报名审核', type: 'primary' },
   APPLICATION_APPEAL: { label: '报名申诉', type: 'primary' },
   SALARY: { label: '工资', type: 'success' },
+  SALARY_APPEAL: { label: '工资申诉', type: 'success' },
+  WORKHOUR: { label: '工时', type: 'primary' },
+  WORKHOUR_APPEAL: { label: '工时申诉', type: 'primary' },
+  ATTENDANCE: { label: '考勤', type: 'primary' },
+  LEAVE: { label: '请假', type: 'primary' },
+  EMPLOYMENT: { label: '雇佣', type: 'primary' },
+  EMPLOYMENT_EXIT: { label: '退出', type: 'warning' },
+  EMPLOYER_AUDIT: { label: '单位审核', type: 'warning' },
+  JOB: { label: '岗位', type: 'warning' },
+  NOTICE: { label: '公告', type: 'info' },
   DISPUTE: { label: '纠纷', type: 'warning' },
+  ARBITRATION: { label: '信誉仲裁', type: 'warning' },
+  REPUTATION: { label: '信誉', type: 'warning' },
   SYSTEM: { label: '系统', type: 'info' }
 }
 
@@ -52,6 +67,34 @@ const unread = ref(0)
 const page = ref(1)
 const size = ref(10)
 const loading = ref(false)
+const router = useRouter()
+const userStore = useUserStore()
+
+function routeOf(msgType) {
+  const role = userStore.userType
+  if (msgType === 'NOTICE') return role === 'ADMIN' ? '/admin-notices' : '/notices'
+  const student = {
+    APPLICATION: '/my-applications', APPLICATION_REVIEW: '/my-applications', APPLICATION_APPEAL: '/my-applications',
+    SALARY: '/my-salary', SALARY_APPEAL: '/my-salary', DISPUTE: '/dispute', ARBITRATION: '/reputation',
+    EMPLOYMENT: '/employments', EMPLOYMENT_EXIT: '/employments', WORKHOUR: '/workhour-query',
+    WORKHOUR_APPEAL: '/workhour-query', ATTENDANCE: '/workhour-query', LEAVE: '/leave-apply'
+  }
+  const employer = {
+    APPLICATION: '/employer-applications', APPLICATION_REVIEW: '/employer-applications', APPLICATION_APPEAL: '/employer-applications',
+    SALARY: '/employer-salary', SALARY_APPEAL: '/employer-salary', DISPUTE: '/dispute',
+    EMPLOYMENT: '/employments', EMPLOYMENT_EXIT: '/employments', WORKHOUR: '/employer-workhours',
+    WORKHOUR_APPEAL: '/employer-workhours', ATTENDANCE: '/employer-attendance', LEAVE: '/employer-leaves',
+    EMPLOYER_AUDIT: '/employer-profile'
+  }
+  const admin = {
+    APPLICATION_APPEAL: '/admin-application-appeals', WORKHOUR_APPEAL: '/admin-workhour-appeals',
+    SALARY: '/admin-salary', SALARY_APPEAL: '/admin-salary', JOB: '/admin-jobs',
+    EMPLOYER_AUDIT: '/admin-employers', ARBITRATION: '/admin-reputation', REPUTATION: '/admin-reputation',
+    DISPUTE: '/admin-dispute', NOTICE: '/admin-notices'
+  }
+  const map = role === 'ADMIN' ? admin : role === 'EMPLOYER' ? employer : student
+  return map[msgType] || '' 
+}
 
 const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
 const msgType = (t) => MSG_TYPES[t] || MSG_TYPES.SYSTEM
@@ -75,10 +118,14 @@ function onPage(p) {
 }
 
 async function readOne(item) {
-  if (item.isRead) return
-  await markMessageRead(item.id)
-  item.isRead = true
-  unread.value = Math.max(0, unread.value - 1)
+  if (!item.isRead) {
+    await markMessageRead(item.id)
+    item.isRead = true
+    unread.value = Math.max(0, unread.value - 1)
+    window.dispatchEvent(new Event('messages-updated'))
+  }
+  const target = routeOf(item.msgType)
+  if (target) router.push(target)
 }
 
 async function readAll() {
@@ -86,6 +133,7 @@ async function readAll() {
   ElMessage.success('已全部标记为已读')
   list.value.forEach((i) => (i.isRead = true))
   unread.value = 0
+  window.dispatchEvent(new Event('messages-updated'))
 }
 
 onMounted(load)

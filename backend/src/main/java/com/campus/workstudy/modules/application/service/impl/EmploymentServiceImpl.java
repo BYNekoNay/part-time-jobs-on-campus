@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.application.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -9,6 +10,9 @@ import com.campus.workstudy.modules.application.entity.Application;
 import com.campus.workstudy.modules.application.entity.Employment;
 import com.campus.workstudy.modules.application.mapper.ApplicationMapper;
 import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
+import com.campus.workstudy.modules.application.mapper.WorkEmploymentExitMapper;
+import com.campus.workstudy.modules.application.entity.WorkEmploymentExit;
+import org.springframework.util.StringUtils;
 import com.campus.workstudy.modules.application.service.EmploymentService;
 import com.campus.workstudy.modules.application.vo.EmploymentVO;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
@@ -47,6 +51,7 @@ public class EmploymentServiceImpl implements EmploymentService {
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
     private final MessageService messageService;
+    private final WorkEmploymentExitMapper exitMapper;
 
     @Override
     public Page<EmploymentVO> page(Long userId, String userType, String status, Long page, Long size) {
@@ -58,7 +63,7 @@ public class EmploymentServiceImpl implements EmploymentService {
         }
         wrapper.eq(StringUtils.hasText(status), Employment::getStatus, status)
                 .orderByDesc(Employment::getId);
-        Page<Employment> paged = employmentMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Employment> paged = employmentMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<EmploymentVO> records = toVOList(paged.getRecords());
         Page<EmploymentVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -80,8 +85,11 @@ public class EmploymentServiceImpl implements EmploymentService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void requestExit(Long userId, Long employmentId) {
+    public void requestExit(Long userId, Long employmentId, String reason) {
         Long studentId = resolveStudentId(userId);
+        if (!StringUtils.hasText(reason)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请填写退出原因");
+        }
         Employment employment = requireOwned(employmentId);
         if (!employment.getStudentId().equals(studentId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权操作", 403);
@@ -93,6 +101,13 @@ public class EmploymentServiceImpl implements EmploymentService {
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅生效中的雇佣可申请退出");
         }
+        WorkEmploymentExit exit = new WorkEmploymentExit();
+        exit.setEmploymentId(employmentId);
+        exit.setStudentId(studentId);
+        exit.setReason(reason);
+        exit.setStatus("PENDING_REVIEW");
+        exit.setDeadline(LocalDateTime.now().plusDays(3));
+        exitMapper.insert(exit);
         messageService.notifyEmployer(employment.getEmployerId(), "EMPLOYMENT",
                 "学生申请退出雇佣", "有学生申请退出《" + jobNameOf(employment.getJobId()) + "》，请及时审批。", employmentId);
     }
@@ -120,6 +135,12 @@ public class EmploymentServiceImpl implements EmploymentService {
             releaseSlot(employment.getJobId());
             closeApplication(employment.getApplicationId());
         }
+        exitMapper.update(null, new LambdaUpdateWrapper<WorkEmploymentExit>()
+                .eq(WorkEmploymentExit::getEmploymentId, employmentId)
+                .eq(WorkEmploymentExit::getStatus, "PENDING_REVIEW")
+                .set(WorkEmploymentExit::getStatus, approved ? "APPROVED" : "REJECTED")
+                .set(WorkEmploymentExit::getAuditBy, userId)
+                .set(WorkEmploymentExit::getAuditTime, LocalDateTime.now()));
         messageService.notifyStudent(employment.getStudentId(), "EMPLOYMENT",
                 approved ? "退出申请已通过" : "退出申请被拒绝",
                 approved ? "你的退出申请已通过，雇佣关系已终止。" : "你的退出申请被拒绝，雇佣关系保持生效。", employmentId);

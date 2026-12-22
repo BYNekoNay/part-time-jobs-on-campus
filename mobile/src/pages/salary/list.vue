@@ -49,6 +49,8 @@
       <text class="load-more-text">加载更多</text>
     </view>
 
+    <TabBar current="salary" />
+
     <view class="section-title-row">
       <text class="section-title">我的工资申诉</text>
     </view>
@@ -111,6 +113,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import EmptyState from '@/components/EmptyState.vue'
+import TabBar from '@/components/TabBar.vue'
 import { getSalaries, confirmSalary, appealSalary, getSalaryAppeals } from '@/api/salary'
 import { salaryStatus, salaryConfirm, salaryAppealType, appealStatus, fmtTime, hasDeduction, deductionText } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
@@ -216,7 +219,7 @@ onShow(() => {
 <style lang="scss" scoped>
 .page {
   min-height: 100vh;
-  padding: 24rpx 24rpx 60rpx;
+  padding: 24rpx 24rpx 180rpx;
 }
 
 .head-row { margin-bottom: 24rpx; }

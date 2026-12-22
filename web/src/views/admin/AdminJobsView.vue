@@ -65,6 +65,10 @@
         <el-descriptions-item label="岗位">{{ detail.jobName }}</el-descriptions-item>
         <el-descriptions-item label="单位">{{ detail.unitName }}</el-descriptions-item>
         <el-descriptions-item label="分类">{{ detail.categoryName }}</el-descriptions-item>
+        <el-descriptions-item label="性别要求">
+          <el-tag v-if="detail.genderNote" type="warning" size="small">{{ detail.genderNote }}</el-tag>
+          <span v-else class="muted">不限</span>
+        </el-descriptions-item>
         <el-descriptions-item label="工作地点">{{ detail.workLocation }}</el-descriptions-item>
         <el-descriptions-item label="工作时间">{{ detail.workTimeDesc }}</el-descriptions-item>
         <el-descriptions-item label="工资标准">¥{{ fmt(detail.salaryStandard) }} / {{ settle(detail.settlementType).label }}</el-descriptions-item>

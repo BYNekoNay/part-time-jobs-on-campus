@@ -217,7 +217,11 @@ onMounted(async () => {
       const r = await getOverview(); overview.value = r.data || {}
     } else if (userType.value === 'EMPLOYER') {
       const r = await getEmployerStats(); statsE.value = r.data || {}
-      try { const d = await getDepositBalance(); statsE.value.depositBalance = d.data } catch (e) { /* ignore */ }
+      try {
+  const d = await getDepositBalance()
+  const bal = d.data && typeof d.data === 'object' ? Number(d.data.available || 0) : Number(d.data || 0)
+  statsE.value.depositBalance = Number.isFinite(bal) ? bal : 0
+} catch (e) { /* ignore */ }
     } else {
       await Promise.all([
         getMyReputation().then((r) => { reputation.value = r.data || {} }).catch(() => {}),

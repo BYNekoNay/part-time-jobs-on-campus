@@ -72,9 +72,9 @@ function request(options = {}) {
         fail: (err) => {
           if (!options.silent) {
             if (err.errMsg && err.errMsg.includes('timeout')) {
-              uni.showToast({ title: '请求超时', icon: 'none' })
-            } else if (!(err.errMsg && err.errMsg.includes('request:fail'))) {
-              uni.showToast({ title: '网络异常', icon: 'none' })
+              uni.showToast({ title: '请求超时，请稍后重试', icon: 'none' })
+            } else {
+              uni.showToast({ title: '网络连接失败，请检查网络后重试', icon: 'none' })
             }
           }
           reject(err)

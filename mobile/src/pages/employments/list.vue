@@ -122,11 +122,18 @@ function loadMore() {
 function onExit(emp) {
   uni.showModal({
     title: '申请退出',
-    content: `确定申请退出「${emp.jobName}」的雇佣吗？需等待单位审批。`,
+    editable: true,
+    placeholderText: '请填写退出原因',
+    content: '',
     success: async (r) => {
       if (!r.confirm) return
+      const reason = String(r.content || '').trim()
+      if (!reason) {
+        uni.showToast({ title: '请填写退出原因', icon: 'none' })
+        return
+      }
       try {
-        await requestExitEmployment(emp.id)
+        await requestExitEmployment(emp.id, reason)
         uni.showToast({ title: '已提交退出申请', icon: 'success' })
         refresh()
       } catch (e) { /* toast 已抛 */ }

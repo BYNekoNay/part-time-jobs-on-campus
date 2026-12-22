@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.reputation.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -173,8 +174,8 @@ public class ReputationServiceImpl implements ReputationService {
             throw new BizException(ResultCode.DATA_CONFLICT, "评价状态已变化，请刷新后重试");
         }
         String targetType = "EMPLOYER".equals(evaluation.getEvaluatorType()) ? ROLE_STUDENT : "EMPLOYER";
-        BigDecimal original = reputationDeltaOf(evaluation);
-        // 撤销评价对信誉的影响
+        BigDecimal original = appliedDeltaOf(targetType, evaluation.getTargetId(), evaluation.getId(), reputationDeltaOf(evaluation));
+        // 撤销评价对信誉的影响（按首次实际生效分值冲销，避免边界钳制漂移）
         applyScoreChange(targetType, evaluation.getTargetId(), original.negate(),
                 CHANGE_ADMIN_ADJUST, evaluation.getId(), "管理员标记评价无效：" + request.getInvalidReason());
     }
@@ -192,7 +193,7 @@ public class ReputationServiceImpl implements ReputationService {
         }
         wrapper.eq(StringUtils.hasText(status), WorkReputationEvaluation::getStatus, status)
                 .orderByDesc(WorkReputationEvaluation::getId);
-        Page<WorkReputationEvaluation> paged = evaluationMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkReputationEvaluation> paged = evaluationMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<EvaluationVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(toEvaluationVOList(paged.getRecords()));
         return voPage;
@@ -210,7 +211,7 @@ public class ReputationServiceImpl implements ReputationService {
         }
         wrapper.eq(StringUtils.hasText(status), WorkArbitration::getStatus, status)
                 .orderByDesc(WorkArbitration::getId);
-        Page<WorkArbitration> paged = arbitrationMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkArbitration> paged = arbitrationMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<ArbitrationVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(toArbitrationVOList(paged.getRecords()));
         return voPage;
@@ -250,12 +251,14 @@ public class ReputationServiceImpl implements ReputationService {
         Long employerId = tryResolveEmployer(userId);
         String applicantType;
         Long applicantId;
-        if (studentId != null && studentId.equals(evaluation.getTargetId())) {
-            applicantType = ROLE_STUDENT;
-            applicantId = studentId;
-        } else if (employerId != null && employerId.equals(evaluation.getTargetId())) {
+        if (ROLE_STUDENT.equals(evaluation.getEvaluatorType())
+                && employerId != null && employerId.equals(evaluation.getTargetId())) {
             applicantType = ROLE_EMPLOYER;
             applicantId = employerId;
+        } else if (ROLE_EMPLOYER.equals(evaluation.getEvaluatorType())
+                && studentId != null && studentId.equals(evaluation.getTargetId())) {
+            applicantType = ROLE_STUDENT;
+            applicantId = studentId;
         } else {
             throw new BizException(ResultCode.FORBIDDEN, "只能对针对自身的评价发起仲裁", 403);
         }
@@ -284,6 +287,9 @@ public class ReputationServiceImpl implements ReputationService {
         arbitration.setMaterialIds(request.getMaterialIds());
         arbitration.setStatus(ARB_PENDING);
         arbitrationMapper.insert(arbitration);
+        if (messageService != null) {
+            messageService.notifyAdmins("ARBITRATION", "新的信誉仲裁待审核", "有用户对评价发起了信誉仲裁，请及时审核。", arbitration.getId());
+        }
         return arbitration.getId();
     }
 
@@ -321,8 +327,8 @@ public class ReputationServiceImpl implements ReputationService {
                     .set(WorkReputationEvaluation::getInvalidReason, "仲裁通过：" + request.getAdminRemark()));
             if (evalRows > 0) {
                 String targetType = "EMPLOYER".equals(evaluation.getEvaluatorType()) ? ROLE_STUDENT : "EMPLOYER";
-                BigDecimal original = reputationDeltaOf(evaluation);
-                // 回补评价影响（按原评价实际生效的维度计算）
+                BigDecimal original = appliedDeltaOf(targetType, evaluation.getTargetId(), evaluation.getId(), reputationDeltaOf(evaluation));
+                // 回补评价影响（按首次实际生效分值冲销）
                 applyScoreChange(targetType, evaluation.getTargetId(), original.negate(),
                         CHANGE_ARBITRATION_PASS, evaluation.getId(), "仲裁通过，撤销差异评分影响");
             }
@@ -386,7 +392,8 @@ public class ReputationServiceImpl implements ReputationService {
         score.setTargetId(targetId);
         score.setScore(newScore);
         score.setChangeType(changeType);
-        score.setChangeScore(delta);
+        BigDecimal applied = newScore.subtract(current);
+        score.setChangeScore(applied);
         score.setRelateId(relateId);
         score.setReason(reason);
         scoreMapper.insert(score);
@@ -405,11 +412,38 @@ public class ReputationServiceImpl implements ReputationService {
                 EmployerProfile u = new EmployerProfile();
                 u.setId(p.getId());
                 u.setReputationScore(newScore);
+                u.setReputationLevel(reputationLevelOf(newScore));
                 employerProfileMapper.updateById(u);
             }
         }
     }
 
+    private BigDecimal appliedDeltaOf(String targetType, Long targetId, Long evaluationId, BigDecimal fallback) {
+        WorkReputationScore record = scoreMapper.selectOne(Wrappers.<WorkReputationScore>lambdaQuery()
+                .eq(WorkReputationScore::getTargetType, targetType)
+                .eq(WorkReputationScore::getTargetId, targetId)
+                .eq(WorkReputationScore::getChangeType, CHANGE_EVALUATION)
+                .eq(WorkReputationScore::getRelateId, evaluationId)
+                .orderByDesc(WorkReputationScore::getId)
+                .last("LIMIT 1"));
+        return record != null && record.getChangeScore() != null ? record.getChangeScore() : fallback;
+    }
+
+    private String reputationLevelOf(BigDecimal score) {
+        if (score == null) {
+            return "C";
+        }
+        if (score.compareTo(new BigDecimal("95")) >= 0) {
+            return "S";
+        }
+        if (score.compareTo(new BigDecimal("85")) >= 0) {
+            return "A";
+        }
+        if (score.compareTo(new BigDecimal("70")) >= 0) {
+            return "B";
+        }
+        return "C";
+    }
     private BigDecimal currentScore(String targetType, Long targetId) {
         WorkReputationScore last = scoreMapper.selectOne(
                 Wrappers.<WorkReputationScore>lambdaQuery()
