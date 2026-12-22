@@ -5,7 +5,7 @@
 - 后端：Spring Boot 3.3 · Java 17 · MyBatis-Plus · MySQL 8 · Redis · JWT · Flyway
 - PC 端：Vue 3 · Vite 5 · Element Plus · Pinia · ECharts
 - 移动端：uni-app（Vue 3，当前交付 H5；小程序/App 端未验证）
-- 版本：1.4.4
+- 版本：1.4.5
 
 ## 目录结构
 
@@ -30,6 +30,15 @@ scripts/   手工冒烟脚本（凭据通过环境变量注入）
    ```
    种子账号：管理员 `admin`、学生 `stu01/stu02/stu03`、单位 `lib01/lab01/corp01/office01`（待审核），演示口令统一为 `Campus@2026`（种子内已写入可登录的 BCrypt 密文，仅用于本地演示，生产环境请勿导入）。
 4. 演示路径：种子已含各单位初始充值 500 与按公式扣减的发岗保证金（S 档 5%，见 seed.sql 第 9 节注释），可直接演示。用 `admin` 登录 → 「保证金管理」查看流水/按需充值 → 用 `lib01` 登录发布岗位（创建即按公式扣保证金）→ `admin` 审核通过 → `stu01` 报名 → `lib01` 审核（通过/拒绝）→ `stu01` 24 小时内确认录用 → 签到/签退 → `lib01` 确认工时 → 生成工资单并提交 → `admin` 审核并发放（填凭证编号）→ `stu01` 确认收款。
+5. 重置演示数据（重导 seed）：seed 为固定主键的普通 INSERT，**同一库重复导入会主键冲突报错**（不会损坏已有数据）。答辩前想把相对日期/24h 确认截止刷新到当天，须先重建空库再导入：
+   ```bash
+   # 1) 停止后端，用 root 重建空库（work_app 账号与库级授权保留，无需重跑 db_init）
+   mysql -h127.0.0.1 -uroot -p -e "DROP DATABASE IF EXISTS work_study; CREATE DATABASE work_study DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   # 2) 启动一次后端，由 Flyway 重新建表（V1/V2）
+   # 3) 重新导入种子（相对日期即刷新为导入当天）
+   mysql -h127.0.0.1 -uwork_app -p work_study < docs/sql/seed.sql
+   ```
+   注意：重建空库会清空演示期间产生的全部业务数据，仅用于本地演示环境。
 
 ### 2. 环境变量
 
