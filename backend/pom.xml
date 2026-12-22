@@ -13,7 +13,7 @@
 
     <groupId>com.campus</groupId>
     <artifactId>work-study-server</artifactId>
-    <version>1.4.4</version>
+    <version>1.4.5</version>
     <name>work-study-server</name>
     <description>高校勤工助学管理系统后端</description>
 

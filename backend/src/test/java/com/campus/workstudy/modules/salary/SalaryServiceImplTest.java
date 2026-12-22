@@ -185,4 +185,48 @@ class SalaryServiceImplTest {
     void deductionWithoutDetailIsRejected() {
         assertThrows(BizException.class, () -> service.create(1L, req("10", "无")));
     }
+
+    @Test
+    void exportCsvIncludesUnitDeductionColumnsAndChineseStatus() {
+        WorkSalarySettlement s = new WorkSalarySettlement();
+        s.setId(99L);
+        s.setEmploymentId(20L);
+        s.setStudentId(40L);
+        s.setEmployerId(10L);
+        s.setPeriodStart(LocalDate.of(2026, 12, 1));
+        s.setPeriodEnd(LocalDate.of(2026, 12, 2));
+        s.setWorkHours(new BigDecimal("3.50"));
+        s.setUnitPrice(new BigDecimal("20.00"));
+        s.setGrossAmount(new BigDecimal("70.00"));
+        s.setDeductionAmount(new BigDecimal("10.00"));
+        s.setDeductionDetail("迟到扣款");
+        s.setNetAmount(new BigDecimal("60.00"));
+        s.setPaidAmount(null);
+        s.setStatus("APPROVED");
+        when(settlementMapper.selectList(any())).thenReturn(List.of(s));
+
+        Employment emp = new Employment();
+        emp.setId(20L);
+        emp.setJobId(30L);
+        emp.setEmployerId(10L);
+        when(employmentMapper.selectBatchIds(any())).thenReturn(List.of(emp));
+        JobPosition job = new JobPosition();
+        job.setId(30L);
+        job.setJobName("图书整理");
+        job.setSettlementType("HOURLY");
+        when(jobPositionMapper.selectBatchIds(any())).thenReturn(List.of(job));
+        EmployerProfile unit = new EmployerProfile();
+        unit.setId(10L);
+        unit.setUnitName("校图书馆");
+        when(employerProfileMapper.selectBatchIds(any())).thenReturn(List.of(unit));
+
+        String csv = service.exportCsv(1L, "ADMIN", null, null, null);
+        String[] lines = csv.split("\n");
+        assertEquals("结算单ID,单位,岗位,学生,周期开始,周期结束,工时,单价,应发金额,扣除金额,扣除说明,实发金额,已发金额,状态,发放时间", lines[0]);
+        // 应发 − 扣除 = 实发 可复算；未发放已发输出 0.00；状态中文与列表页一致
+        assertTrue(lines[1].contains("校图书馆"));
+        assertTrue(lines[1].contains("70.00,10.00,迟到扣款,60.00,0.00"));
+        assertTrue(lines[1].contains("已审核待发放"));
+        assertFalse(lines[1].contains("APPROVED"));
+    }
 }

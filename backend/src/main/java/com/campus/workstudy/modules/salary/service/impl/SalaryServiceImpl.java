@@ -403,9 +403,11 @@ public class SalaryServiceImpl implements SalaryService {
                 .orderByDesc(WorkSalarySettlement::getId);
         List<SalarySettlementVO> rows = toVOList(settlementMapper.selectList(wrapper));
         StringBuilder sb = new StringBuilder();
-        sb.append("结算单ID,岗位,学生,周期开始,周期结束,工时,单价,应发金额,已发金额,实发金额,状态,发放时间\n");
+        // 列序保证"应发 − 扣除 = 实发"可复算；单位列供管理员跨单位对账；状态与列表页中文口径一致
+        sb.append("结算单ID,单位,岗位,学生,周期开始,周期结束,工时,单价,应发金额,扣除金额,扣除说明,实发金额,已发金额,状态,发放时间\n");
         for (SalarySettlementVO r : rows) {
             sb.append(csv(r.getId())).append(',')
+                    .append(csv(r.getUnitName())).append(',')
                     .append(csv(r.getJobName())).append(',')
                     .append(csv(r.getStudentName())).append(',')
                     .append(csv(r.getPeriodStart())).append(',')
@@ -413,12 +415,30 @@ public class SalaryServiceImpl implements SalaryService {
                     .append(csv(r.getWorkHours())).append(',')
                     .append(csv(r.getUnitPrice())).append(',')
                     .append(csv(r.getGrossAmount())).append(',')
-                    .append(csv(r.getPaidAmount())).append(',')
+                    .append(csv(r.getDeductionAmount() == null ? new BigDecimal("0.00") : r.getDeductionAmount())).append(',')
+                    .append(csv(r.getDeductionDetail())).append(',')
                     .append(csv(r.getNetAmount())).append(',')
-                    .append(csv(r.getStatus())).append(',')
+                    // 未发放单 paidAmount 为 null，按列表页口径输出 0.00
+                    .append(csv(r.getPaidAmount() == null ? new BigDecimal("0.00") : r.getPaidAmount())).append(',')
+                    .append(csv(statusLabel(r.getStatus()))).append(',')
                     .append(csv(r.getPayTime())).append('\n');
         }
         return sb.toString();
+    }
+
+    /** 导出状态中文映射，与前端工资状态字典一致 */
+    private String statusLabel(String status) {
+        if (status == null) {
+            return "";
+        }
+        return switch (status) {
+            case STATUS_SUBMIT -> "待提交";
+            case STATUS_ADMIN_REVIEW -> "待管理员审核";
+            case STATUS_APPROVED -> "已审核待发放";
+            case STATUS_PAID -> "已发放";
+            case STATUS_DISPUTING -> "申诉中";
+            default -> status;
+        };
     }
 
     private String csv(Object value) {

@@ -35,6 +35,8 @@ Schema is managed by Flyway on backend startup (do NOT import the seed into an e
 - Fresh database: runs `V1__init_schema.sql` (all `CREATE TABLE IF NOT EXISTS`, no `DROP`) then `V2__upgrade_existing_schema.sql`.
 - Existing database: `baseline-on-migrate: true` with `baseline-version: 1`, so V1 is skipped and only V2 (idempotent conditional column/index additions) runs without deleting data.
 
+Re-importing the seed: `seed.sql` uses fixed primary keys and plain INSERTs, so importing it twice into the same database fails with duplicate-key errors (existing data is not corrupted). To refresh the relative demo dates, recreate an empty database first (stop the backend; as root: `DROP DATABASE work_study; CREATE DATABASE work_study DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` — the `work_app` account and its database-level grants survive), start the backend once so Flyway rebuilds the tables, then import the seed again. See README.md "重置演示数据" for the full steps. This wipes all demo business data; local demo only.
+
 ### 2. Environment Variables
 
 Inject via environment variables (see `backend/src/main/resources/application.yml`): `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PASSWORD`, `JWT_SECRET`. Never commit `.env` files or real secrets.
