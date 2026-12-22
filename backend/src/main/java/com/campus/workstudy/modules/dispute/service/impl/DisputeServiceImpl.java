@@ -41,6 +41,8 @@ public class DisputeServiceImpl implements DisputeService {
 
     private static final String ROLE_STUDENT = "STUDENT";
     private static final String ROLE_EMPLOYER = "EMPLOYER";
+    private static final Set<String> DISPUTE_TYPES = Set.of(
+            "WAGE_ARREARS", "JOB_MISMATCH", "WORK_TIME_ABNORMAL", "MALICIOUS_EVAL", "OTHER");
 
     private final WorkDisputeMapper disputeMapper;
     private final EmploymentMapper employmentMapper;
@@ -70,8 +72,8 @@ public class DisputeServiceImpl implements DisputeService {
         if (request.getEmploymentId() == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "纠纷必须关联雇佣记录");
         }
-        if (StringUtils.hasText(request.getDisputeType())) {
-            // placeholder, validate below
+        if (!StringUtils.hasText(request.getDisputeType()) || !DISPUTE_TYPES.contains(request.getDisputeType())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "不支持的纠纷类型: " + request.getDisputeType());
         }
         if (request.getEmploymentId() != null) {
             Employment employment = employmentMapper.selectById(request.getEmploymentId());

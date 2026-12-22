@@ -115,9 +115,9 @@ INSERT INTO `student_profile` (`id`,`user_id`,`student_no`,`name`,`college`,`maj
 (3,4,'20230003','王芳','物理学院','物理学','女','13800000003','周三、周五晚上','实验,研究','一般家庭',100.00);
 
 INSERT INTO `employer_profile` (`id`,`user_id`,`unit_name`,`unit_type`,`category`,`contact_name`,`contact_phone`,`status`,`reputation_level`,`reputation_score`,`audit_time`) VALUES
-(1,5,'校图书馆','CAMPUS_INTERNAL','图书馆','陈馆长','13900000001','APPROVED','A',100.00,NOW()),
-(2,6,'物理实验室','CAMPUS_INTERNAL','物理学院','刘老师','13900000002','APPROVED','A',100.00,NOW()),
-(3,7,'华晨科技有限公司','EXTERNAL','校外企业','赵经理','13900000003','APPROVED','B',100.00,NOW()),
+(1,5,'校图书馆','CAMPUS_INTERNAL','图书馆','陈馆长','13900000001','APPROVED','S',100.00,NOW()),
+(2,6,'物理实验室','CAMPUS_INTERNAL','物理学院','刘老师','13900000002','APPROVED','S',100.00,NOW()),
+(3,7,'华晨科技有限公司','EXTERNAL','校外企业','赵经理','13900000003','APPROVED','S',100.00,NOW()),
 (4,8,'创新创业学院办公室','CAMPUS_INTERNAL','学生事务中心','王老师','13900000004','PENDING_REVIEW',NULL,100.00,NULL);
 
 -- ---------------------------------------------------------------------
@@ -169,7 +169,7 @@ INSERT INTO `work_leave_request` (`employment_id`,`student_id`,`leave_type`,`rea
 INSERT INTO `work_workhour` (`employment_id`,`student_id`,`stat_period`,`period_start`,`period_end`,`work_hours`,`confirm_status`,`confirmed_by`,`confirm_time`) VALUES
 (1,1,'DAY','2026-09-01','2026-09-01',2.00,'CONFIRMED',5,'2026-09-01 20:05:00'),
 (1,1,'DAY','2026-09-02','2026-09-02',1.50,'CONFIRMED',5,'2026-09-02 19:35:00'),
-(1,1,'WEEK','2026-09-01','2026-09-07',3.50,'CONFIRMED',5,'2026-09-08 09:00:00');
+(1,1,'DAY','2026-09-03','2026-09-03',1.83,'PENDING',NULL,NULL);
 
 -- ---------------------------------------------------------------------
 -- 8. 工资结算

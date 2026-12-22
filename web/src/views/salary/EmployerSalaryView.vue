@@ -8,7 +8,7 @@
             <el-option v-for="(v, k) in SALARY_STATUS" :key="k" :label="v.label" :value="k" />
           </el-select>
           <el-button @click="doExport">导出 CSV</el-button>
-          <el-button type="success" plain @click="doSelfRecharge">保证金充值</el-button>
+          <el-button type="success" plain @click="doSelfRecharge">保证金充值（演示）</el-button>
         </div>
         <el-button type="primary" @click="openCreate">新增结算单</el-button>
       </div>
@@ -138,13 +138,19 @@ async function load() {
 }
 
 async function doSelfRecharge() {
-  const { value } = await ElMessageBox.prompt('请输入充值金额（元）', '保证金充值', {
+  await ElMessageBox.confirm(
+    '毕业设计演示环境不对接真实支付渠道，确认后将模拟充值并直接计入保证金可用余额。',
+    '模拟充值说明',
+    { confirmButtonText: '继续充值', cancelButtonText: '取消', type: 'info' }
+  )
+  const { value } = await ElMessageBox.prompt('请输入模拟充值金额（元）', '保证金充值（演示）', {
     inputPattern: /^\d+(\.\d{1,2})?$/,
     inputErrorMessage: '请输入正确的金额',
     inputPlaceholder: '例如 100'
   })
-  await selfRechargeDeposit({ amount: Number(value), relateBiz: 'SELF_' + Date.now(), remark: '单位自助充值' })
-  ElMessage.success('充值成功')
+  const biz = 'SELF_' + (globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`)
+  await selfRechargeDeposit({ amount: Number(value), relateBiz: biz, remark: '单位自助充值（毕业设计演示，模拟支付）' })
+  ElMessage.success('模拟充值成功')
 }
 
 async function doExport() {

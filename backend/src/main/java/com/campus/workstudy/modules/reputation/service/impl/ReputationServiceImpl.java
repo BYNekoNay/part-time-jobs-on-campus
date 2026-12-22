@@ -26,6 +26,7 @@ import com.campus.workstudy.modules.reputation.mapper.WorkArbitrationMapper;
 import com.campus.workstudy.modules.reputation.mapper.WorkReputationEvaluationMapper;
 import com.campus.workstudy.modules.reputation.mapper.WorkReputationScoreMapper;
 import com.campus.workstudy.modules.reputation.service.ReputationService;
+import com.campus.workstudy.modules.reputation.util.ReputationLevelUtil;
 import com.campus.workstudy.modules.reputation.vo.ArbitrationVO;
 import com.campus.workstudy.modules.reputation.vo.EvaluationVO;
 import com.campus.workstudy.modules.reputation.vo.ReputationRecordVO;
@@ -412,7 +413,7 @@ public class ReputationServiceImpl implements ReputationService {
                 EmployerProfile u = new EmployerProfile();
                 u.setId(p.getId());
                 u.setReputationScore(newScore);
-                u.setReputationLevel(reputationLevelOf(newScore));
+                u.setReputationLevel(ReputationLevelUtil.levelOf(newScore));
                 employerProfileMapper.updateById(u);
             }
         }
@@ -429,21 +430,6 @@ public class ReputationServiceImpl implements ReputationService {
         return record != null && record.getChangeScore() != null ? record.getChangeScore() : fallback;
     }
 
-    private String reputationLevelOf(BigDecimal score) {
-        if (score == null) {
-            return "C";
-        }
-        if (score.compareTo(new BigDecimal("95")) >= 0) {
-            return "S";
-        }
-        if (score.compareTo(new BigDecimal("85")) >= 0) {
-            return "A";
-        }
-        if (score.compareTo(new BigDecimal("70")) >= 0) {
-            return "B";
-        }
-        return "C";
-    }
     private BigDecimal currentScore(String targetType, Long targetId) {
         WorkReputationScore last = scoreMapper.selectOne(
                 Wrappers.<WorkReputationScore>lambdaQuery()

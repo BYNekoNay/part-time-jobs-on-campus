@@ -313,6 +313,9 @@ public class WorkhourServiceImpl implements WorkhourService {
             }
             wrapper.in(WorkWorkhour::getEmploymentId, empIds);
         }
+        wrapper.orderByDesc(WorkWorkhour::getPeriodStart)
+                .orderByDesc(WorkWorkhour::getEmploymentId)
+                .orderByDesc(WorkWorkhour::getId);
         return workhourMapper.selectList(wrapper);
     }
 
@@ -341,7 +344,13 @@ public class WorkhourServiceImpl implements WorkhourService {
             }
             result.add(agg);
         }
-        result.sort((a, b) -> b.getPeriodStart().compareTo(a.getPeriodStart()));
+        result.sort((a, b) -> {
+            int byStart = b.getPeriodStart().compareTo(a.getPeriodStart());
+            if (byStart != 0) {
+                return byStart;
+            }
+            return Long.compare(a.getEmploymentId(), b.getEmploymentId());
+        });
         return result;
     }
 

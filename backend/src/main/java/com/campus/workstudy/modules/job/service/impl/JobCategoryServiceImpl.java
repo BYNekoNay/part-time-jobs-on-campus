@@ -42,10 +42,20 @@ public class JobCategoryServiceImpl implements JobCategoryService {
         if (name.isEmpty()) {
             throw new BizException(ResultCode.BAD_REQUEST, "分类名不能为空");
         }
-        Long exists = jobCategoryMapper.selectCount(Wrappers.<JobCategory>lambdaQuery()
-                .eq(JobCategory::getCategoryName, name));
-        if (exists > 0) {
-            throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
+        JobCategory existing = jobCategoryMapper.selectByNameIncludingDeleted(name);
+        if (existing != null) {
+            if (existing.getDeleted() == null || existing.getDeleted() == 0) {
+                throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
+            }
+            // 重建已删除分类：恢复原记录，避免 uk_category_name 冲突并保留历史岗位引用
+            int revived = jobCategoryMapper.revive(existing.getId(), request.getSortNo(), userId);
+            if (revived == 0) {
+                throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
+            }
+            existing.setCategoryName(name);
+            existing.setSortNo(request.getSortNo());
+            existing.setDeleted(0);
+            return toVO(existing);
         }
         JobCategory category = new JobCategory();
         category.setCategoryName(name);

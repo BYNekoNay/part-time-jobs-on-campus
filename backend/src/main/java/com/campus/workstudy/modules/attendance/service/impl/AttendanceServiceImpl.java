@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.campus.workstudy.common.util.AttendanceTimeUtil;
 import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -157,7 +158,9 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     private void upsertDayWorkhour(Long studentId, WorkAttendance attendance) {
-        BigDecimal hours = computeHours(attendance.getCheckInTime(), attendance.getCheckOutTime());
+        BigDecimal hours = ("ABSENT".equals(attendance.getStatus()) || "LEAVE_APPROVED".equals(attendance.getStatus()))
+                ? BigDecimal.ZERO
+                : computeHours(attendance.getCheckInTime(), attendance.getCheckOutTime());
         WorkWorkhour day = workhourMapper.selectOne(Wrappers.<WorkWorkhour>lambdaQuery()
                 .eq(WorkWorkhour::getEmploymentId, attendance.getEmploymentId())
                 .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
@@ -217,46 +220,18 @@ public class AttendanceServiceImpl implements AttendanceService {
         att.setCheckOutTime(request.getCheckOutTime());
         att.setStatus(status);
         att.setUnitRemark(request.getUnitRemark());
-        att.setCorrectedBy(employerId);
+        att.setCorrectedBy(userId);
         att.setCorrectedTime(LocalDateTime.now());
         attendanceMapper.insert(att);
-        if (att.getCheckOutTime() != null) {
+        if (att.getCheckOutTime() != null && !"ABSENT".equals(status) && !"LEAVE_APPROVED".equals(status)) {
             upsertDayWorkhour(employment.getStudentId(), att);
         }
         return att.getId();
     }
 
     private String autoStatus(JobPosition job, LocalDateTime checkIn, LocalDateTime checkOut) {
-        if (job == null || !StringUtils.hasText(job.getWorkTimeDesc())) {
-            return STATUS_NORMAL;
-        }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})[:：](\\d{2})").matcher(job.getWorkTimeDesc());
-        java.util.List<String> times = new java.util.ArrayList<>();
-        while (m.find()) {
-            times.add(m.group(1) + ":" + m.group(2));
-        }
-        if (times.isEmpty()) {
-            return STATUS_NORMAL;
-        }
-        LocalDate date = checkIn.toLocalDate();
-        if (times.size() >= 2) {
-            String[] start = times.get(0).split(":");
-            LocalDateTime expectStart = date.atTime(Integer.parseInt(start[0]), Integer.parseInt(start[1]));
-            if (checkIn.isAfter(expectStart.plusMinutes(1))) {
-                return "LATE";
-            }
-            if (checkOut != null) {
-                String[] end = times.get(times.size() - 1).split(":");
-                LocalDateTime expectEnd = date.atTime(Integer.parseInt(end[0]), Integer.parseInt(end[1]));
-                if (expectEnd.isBefore(expectStart)) {
-                    expectEnd = expectEnd.plusDays(1);
-                }
-                if (checkOut.isBefore(expectEnd)) {
-                    return "EARLY_LEAVE";
-                }
-            }
-        }
-        return STATUS_NORMAL;
+        return job == null ? STATUS_NORMAL
+                : AttendanceTimeUtil.resolveStatus(job.getWorkTimeDesc(), checkIn, checkOut);
     }
     @Override
     public Page<AttendanceVO> page(Long userId, String userType, Long employmentId, String status,
