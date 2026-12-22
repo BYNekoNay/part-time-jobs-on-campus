@@ -11,7 +11,7 @@
 
   <!-- 学生用例 -->
   <ellipse cx="500" cy="130" rx="120" ry="30" fill="#ffffff" stroke="#2b6cb0"/>
-  <text x="500" y="135" text-anchor="middle" font-size="12.5" fill="#1e293b">岗位查看 / 搜索 / 推荐</text>
+  <text x="500" y="135" text-anchor="middle" font-size="12.5" fill="#1e293b">岗位查看 / 搜索 / 筛选</text>
   <ellipse cx="500" cy="200" rx="110" ry="30" fill="#ffffff" stroke="#2b6cb0"/>
   <text x="500" y="205" text-anchor="middle" font-size="12.5" fill="#1e293b">岗位报名 / 录用确认</text>
   <ellipse cx="500" cy="270" rx="120" ry="30" fill="#ffffff" stroke="#2b6cb0"/>

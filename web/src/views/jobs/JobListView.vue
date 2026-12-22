@@ -19,6 +19,12 @@
           <el-option label="按小时" value="HOURLY" />
           <el-option label="按班次" value="PER_SHIFT" />
         </el-select>
+        <el-input v-model="query.workLocation" placeholder="工作地点" clearable class="loc" @keyup.enter="search" @clear="search" />
+        <div class="salary-range">
+          <el-input-number v-model="query.minSalary" :min="0" :precision="2" :controls="false" placeholder="最低薪资" class="num" />
+          <span class="sep">—</span>
+          <el-input-number v-model="query.maxSalary" :min="0" :precision="2" :controls="false" placeholder="最高薪资" class="num" />
+        </div>
         <el-button type="primary" @click="search"><el-icon><Search /></el-icon>查询</el-button>
         <el-button @click="reset">重置</el-button>
       </div>
@@ -147,7 +153,15 @@ const list = ref([])
 const total = ref(0)
 const loading = ref(false)
 const pagination = reactive({ current: 1, size: 8 })
-const query = reactive({ keyword: '', categoryId: null, settlementType: null })
+const query = reactive({ keyword: '', categoryId: null, settlementType: null, workLocation: '', minSalary: null, maxSalary: null })
+
+const buildParams = (page) => {
+  const params = { page, size: pagination.size }
+  for (const [k, v] of Object.entries(query)) {
+    if (v !== null && v !== undefined && v !== '') params[k] = v
+  }
+  return params
+}
 
 const detailVisible = ref(false)
 const detail = ref(null)
@@ -178,10 +192,13 @@ async function loadCategories() {
 }
 
 async function search() {
+  if (query.minSalary != null && query.maxSalary != null && query.minSalary > query.maxSalary) {
+    return ElMessage.warning('最低薪资不能大于最高薪资')
+  }
   loading.value = true
   pagination.current = 1
   try {
-    const res = await searchJobs({ ...query, page: pagination.current, size: pagination.size })
+    const res = await searchJobs(buildParams(pagination.current))
     list.value = res.data.records || []
     total.value = Number(res.data.total)
   } finally {
@@ -193,7 +210,7 @@ async function onPage(page) {
   pagination.current = page
   loading.value = true
   try {
-    const res = await searchJobs({ ...query, page, size: pagination.size })
+    const res = await searchJobs(buildParams(page))
     list.value = res.data.records || []
     total.value = Number(res.data.total)
   } finally {
@@ -205,6 +222,9 @@ function reset() {
   query.keyword = ''
   query.categoryId = null
   query.settlementType = null
+  query.workLocation = ''
+  query.minSalary = null
+  query.maxSalary = null
   search()
 }
 
@@ -269,6 +289,10 @@ onMounted(() => {
 .filter-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .kw { width: 260px; }
 .sel { width: 180px; }
+.loc { width: 160px; }
+.salary-range { display: flex; align-items: center; gap: 6px; }
+.num { width: 110px; }
+.sep { color: var(--el-text-color-placeholder); }
 .job-card { margin-bottom: 16px; cursor: pointer; }
 .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .faved { color: var(--el-color-warning); }

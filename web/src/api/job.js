@@ -14,6 +14,8 @@ export const updateJob = (id, data) => request.put(`/jobs/${id}`, data)
 
 export const offlineJob = (id) => request.post(`/jobs/${id}/offline`)
 
+export const deleteJob = (id) => request.delete(`/jobs/${id}`)
+
 export const auditJob = (id, data) => request.post(`/jobs/${id}/audit`, data)
 
 export const batchAuditJobs = (data) => request.post('/jobs/batch-audit', data)

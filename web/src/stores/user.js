@@ -29,6 +29,11 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem(REFRESH_KEY, data.refreshToken)
       localStorage.setItem(USER_KEY, JSON.stringify(this.userInfo))
     },
+    updateNickname(nickname) {
+      if (!this.userInfo) return
+      this.userInfo.nickname = nickname
+      localStorage.setItem(USER_KEY, JSON.stringify(this.userInfo))
+    },
     clearAuth() {
       this.accessToken = ''
       this.refreshToken = ''

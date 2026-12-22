@@ -13,6 +13,16 @@
       </view>
     </view>
 
+    <view class="date-row">
+      <picker mode="date" :value="refDate" @change="pickRefDate">
+        <view class="date-picker">
+          <text class="date-label">参考日期</text>
+          <text class="date-value">{{ refDate || '今天' }}</text>
+        </view>
+      </picker>
+      <text v-if="refDate" class="date-reset" @click="resetRefDate">回到今天</text>
+    </view>
+
     <view v-if="loading" class="loading"><text class="loading-text">加载中...</text></view>
     <EmptyState v-else-if="list.length === 0" text="暂无工时记录" />
     <view v-else class="wh-list">
@@ -119,6 +129,7 @@ const periodOptions = [
 ]
 
 const period = ref('DAY')
+const refDate = ref('')
 const list = ref([])
 const appeals = ref([])
 const loading = ref(false)
@@ -138,7 +149,9 @@ async function load(reset) {
   if (reset) { page.value = 1; list.value = [] }
   loading.value = true
   try {
-    const res = await queryWorkhours({ period: period.value, page: page.value, size })
+    const params = { period: period.value, page: page.value, size }
+    if (refDate.value) params.date = refDate.value
+    const res = await queryWorkhours(params)
     const records = res.data.records || []
     list.value = reset ? records : [...list.value, ...records]
     hasMore.value = records.length >= size && page.value * size < Number(res.data.total)
@@ -155,6 +168,16 @@ async function loadAppeals() {
 function pickPeriod(p) {
   if (period.value === p) return
   period.value = p
+  load(true)
+}
+
+function pickRefDate(e) {
+  refDate.value = e.detail.value
+  load(true)
+}
+
+function resetRefDate() {
+  refDate.value = ''
   load(true)
 }
 
@@ -234,6 +257,21 @@ onShow(() => {
   font-weight: 600;
   box-shadow: $shadow-sm;
 }
+
+.date-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+  padding: 16rpx 24rpx;
+  background: $card-bg;
+  border-radius: $radius-card;
+  box-shadow: $shadow-sm;
+}
+.date-picker { display: flex; align-items: center; gap: 16rpx; }
+.date-label { font-size: 24rpx; color: $info; }
+.date-value { font-size: 26rpx; color: $primary-deep; font-weight: 600; }
+.date-reset { font-size: 24rpx; color: $info; padding: 4rpx 12rpx; }
 
 .wh-list { display: flex; flex-direction: column; gap: 20rpx; }
 .wh-card {

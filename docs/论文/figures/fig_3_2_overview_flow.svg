@@ -11,7 +11,7 @@
     <line x1="500" y1="64" x2="500" y2="90" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <rect x="330" y="94" width="340" height="44" rx="8" fill="#fef6e7" stroke="#d97706"/><text x="500" y="121">管理员审核岗位（3 个工作日内）</text>
     <line x1="500" y1="138" x2="500" y2="164" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-    <rect x="330" y="168" width="340" height="44" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="500" y="195">学生查看 / 搜索 / 智能推荐</text>
+    <rect x="330" y="168" width="340" height="44" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="500" y="195">学生查看 / 搜索 / 多条件筛选</text>
     <line x1="500" y1="212" x2="500" y2="238" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <rect x="330" y="242" width="340" height="44" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="500" y="269">学生提交报名（理由 / 特长 / 简历）</text>
     <line x1="500" y1="286" x2="500" y2="312" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>

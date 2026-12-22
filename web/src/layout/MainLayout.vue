@@ -166,7 +166,7 @@
           </el-menu-item>
         </template>
       </el-menu>
-      <div class="aside-foot">香芋 · 奶甜 v1.2</div>
+      <div class="aside-foot">香芋 · 奶甜 v1.4.2</div>
     </el-aside>
 
     <el-container>
@@ -180,6 +180,7 @@
           </span>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="profile">个人资料</el-dropdown-item>
               <el-dropdown-item command="password">修改密码</el-dropdown-item>
               <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
             </el-dropdown-menu>
@@ -193,15 +194,43 @@
         </div>
       </el-main>
     </el-container>
+
+    <!-- 个人资料编辑 -->
+    <el-dialog v-model="profileVisible" title="个人资料" width="520px" destroy-on-close>
+      <el-form v-loading="profileLoading" :model="profileForm" label-width="90px">
+        <el-form-item label="昵称"><el-input v-model="profileForm.nickname" maxlength="30" /></el-form-item>
+        <el-form-item label="手机号"><el-input v-model="profileForm.phone" maxlength="11" /></el-form-item>
+        <el-form-item label="邮箱"><el-input v-model="profileForm.email" maxlength="60" /></el-form-item>
+        <template v-if="userType === 'STUDENT'">
+          <el-form-item label="姓名"><el-input v-model="profileForm.name" maxlength="30" /></el-form-item>
+          <el-form-item label="学院"><el-input v-model="profileForm.college" maxlength="50" /></el-form-item>
+          <el-form-item label="专业"><el-input v-model="profileForm.major" maxlength="50" /></el-form-item>
+          <el-form-item label="空闲时间"><el-input v-model="profileForm.freeTime" maxlength="100" placeholder="如：周一至周五 18:00-21:00" /></el-form-item>
+          <el-form-item label="兴趣爱好"><el-input v-model="profileForm.hobbies" maxlength="100" placeholder="多个用逗号分隔" /></el-form-item>
+        </template>
+        <template v-else-if="userType === 'EMPLOYER'">
+          <el-alert v-if="!employerApproved" type="warning" :closable="false" class="profile-tip"
+            title="单位尚未审核通过，联系人信息请通过「单位档案」页修改重提更新" />
+          <template v-else>
+            <el-form-item label="联系人"><el-input v-model="profileForm.contactName" maxlength="30" /></el-form-item>
+            <el-form-item label="联系电话"><el-input v-model="profileForm.contactPhone" maxlength="20" /></el-form-item>
+          </template>
+        </template>
+      </el-form>
+      <template #footer>
+        <el-button @click="profileVisible = false">取消</el-button>
+        <el-button type="primary" :loading="profileSaving" @click="submitProfile">保存</el-button>
+      </template>
+    </el-dialog>
   </el-container>
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
-import { logout as logoutApi } from '@/api/auth'
+import { logout as logoutApi, getProfile, updateProfile } from '@/api/auth'
 import { getUnreadCount } from '@/api/notice'
 
 const route = useRoute()
@@ -248,11 +277,72 @@ const handleCommand = async (command) => {
     router.push('/login')
   } else if (command === 'password') {
     router.push('/password')
+  } else if (command === 'profile') {
+    openProfile()
+  }
+}
+
+// ===== 个人资料编辑 =====
+const profileVisible = ref(false)
+const profileLoading = ref(false)
+const profileSaving = ref(false)
+const employerApproved = ref(false)
+const profileForm = reactive({
+  nickname: '', phone: '', email: '',
+  name: '', college: '', major: '', freeTime: '', hobbies: '',
+  contactName: '', contactPhone: ''
+})
+
+async function openProfile() {
+  profileVisible.value = true
+  profileLoading.value = true
+  try {
+    const res = await getProfile()
+    const u = res.data || {}
+    const p = u.profile || {}
+    profileForm.nickname = u.nickname || ''
+    profileForm.phone = u.phone || ''
+    profileForm.email = u.email || ''
+    profileForm.name = p.name || ''
+    profileForm.college = p.college || ''
+    profileForm.major = p.major || ''
+    profileForm.freeTime = p.freeTime || ''
+    profileForm.hobbies = p.hobbies || ''
+    profileForm.contactName = p.contactName || ''
+    profileForm.contactPhone = p.contactPhone || ''
+    employerApproved.value = p.status === 'APPROVED'
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+async function submitProfile() {
+  if (profileForm.phone && !/^1\d{10}$/.test(profileForm.phone)) {
+    return ElMessage.warning('手机号须为 11 位数字')
+  }
+  profileSaving.value = true
+  try {
+    const payload = { nickname: profileForm.nickname, phone: profileForm.phone, email: profileForm.email }
+    if (userType.value === 'STUDENT') {
+      Object.assign(payload, {
+        name: profileForm.name, college: profileForm.college, major: profileForm.major,
+        freeTime: profileForm.freeTime, hobbies: profileForm.hobbies
+      })
+    } else if (userType.value === 'EMPLOYER' && employerApproved.value) {
+      Object.assign(payload, { contactName: profileForm.contactName, contactPhone: profileForm.contactPhone })
+    }
+    await updateProfile(payload)
+    if (profileForm.nickname) userStore.updateNickname(profileForm.nickname)
+    ElMessage.success('资料已更新')
+    profileVisible.value = false
+  } finally {
+    profileSaving.value = false
   }
 }
 </script>
 <style scoped>
 .menu-badge { margin-left: 8px; }
+.profile-tip { margin-bottom: 12px; }
 </style>
 
 <style scoped>

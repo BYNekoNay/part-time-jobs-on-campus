@@ -34,11 +34,22 @@ function toLogin() {
   }
 }
 
+// 将 options.params 序列化为查询串：POST/PUT 等带 body 的请求也能携带 @RequestParam 参数
+function buildQuery(params) {
+  if (!params || typeof params !== 'object') return ''
+  const pairs = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+  return pairs.length ? `${pairs.join('&')}` : ''
+}
+
 function request(options = {}) {
   return new Promise((resolve, reject) => {
     const doRequest = (retried) => {
+      const query = buildQuery(options.params)
+      const url = `${BASE}${options.url}${query ? (options.url.includes('?') ? '&' : '?') + query : ''}`
       uni.request({
-        url: `${BASE}${options.url}`,
+        url,
         method: options.method || 'GET',
         data: options.data,
         timeout: 15000,
