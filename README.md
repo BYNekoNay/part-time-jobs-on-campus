@@ -5,7 +5,7 @@
 - 后端：Spring Boot 3.3 · Java 17 · MyBatis-Plus · MySQL 8 · Redis · JWT · Flyway
 - PC 端：Vue 3 · Vite 5 · Element Plus · Pinia · ECharts
 - 移动端：uni-app（Vue 3，当前交付 H5；小程序/App 端未验证）
-- 版本：1.4.5
+- 版本：1.5.0
 
 ## 目录结构
 
