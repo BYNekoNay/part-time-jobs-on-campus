@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1530.0 424.0" width="1530.0" height="424.0" font-family="'Microsoft YaHei','SimHei',sans-serif">
-  <rect x="0" y="0" width="1530.0" height="424.0" fill="#ffffff"/>
-  <rect x="605.0" y="26.0" width="320.0" height="44.0" rx="6" fill="#1a365d"/>
-  <text x="765.0" y="54.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">高校勤工助学管理系统</text>
-  <line x1="765.0" y1="70.0" x2="765.0" y2="100.0" stroke="#94a3b8" stroke-width="1.2"/>
-  <rect x="665.0" y="100.0" width="200.0" height="44.0" rx="6" fill="#d97706"/>
-  <text x="765.0" y="128.0" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#ffffff">学校管理员</text>
-  <line x1="765.0" y1="144.0" x2="765.0" y2="158.0" stroke="#94a3b8" stroke-width="1.2"/>
-  <line x1="117.0" y1="158.0" x2="1413.0" y2="158.0" stroke="#94a3b8" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1490.0 424.0" width="1490.0" height="424.0" font-family="'Microsoft YaHei','SimHei',sans-serif">
+  <rect x="0" y="0" width="1490.0" height="424.0" fill="#ffffff"/>
+  <rect x="595.0" y="26.0" width="320.0" height="44.0" rx="6" fill="#1a365d"/>
+  <text x="755.0" y="54.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff">高校勤工助学管理系统</text>
+  <line x1="755.0" y1="70.0" x2="755.0" y2="100.0" stroke="#94a3b8" stroke-width="1.2"/>
+  <rect x="655.0" y="100.0" width="200.0" height="44.0" rx="6" fill="#d97706"/>
+  <text x="755.0" y="128.0" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#ffffff">学校管理员</text>
+  <line x1="755.0" y1="144.0" x2="755.0" y2="158.0" stroke="#94a3b8" stroke-width="1.2"/>
+  <line x1="117.0" y1="158.0" x2="1393.0" y2="158.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="117.0" y1="158.0" x2="117.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="289.0" y1="158.0" x2="289.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="461.0" y1="158.0" x2="461.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
@@ -15,7 +15,7 @@
   <line x1="977.0" y1="158.0" x2="977.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="1149.0" y1="158.0" x2="1149.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="1281.0" y1="158.0" x2="1281.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
-  <line x1="1413.0" y1="158.0" x2="1413.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
+  <line x1="1393.0" y1="158.0" x2="1393.0" y2="172.0" stroke="#94a3b8" stroke-width="1.2"/>
   <rect x="99.0" y="172.0" width="36.0" height="100.0" fill="#fef8ee" stroke="#d97706" stroke-width="1.1"/>
   <text x="117.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">用</text>
   <text x="117.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">户</text>
@@ -33,21 +33,20 @@
   <text x="57.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">信</text>
   <text x="57.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">息</text>
   <rect x="80.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="97.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">单</text>
-  <text x="97.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">位</text>
-  <text x="97.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">信</text>
-  <text x="97.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">息</text>
+  <text x="97.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">学</text>
+  <text x="97.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">生</text>
+  <text x="97.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">编</text>
+  <text x="97.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">辑</text>
   <rect x="120.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="137.0" y="326.3" text-anchor="middle" font-size="12" fill="#1e293b">管</text>
-  <text x="137.0" y="341.3" text-anchor="middle" font-size="12" fill="#1e293b">理</text>
-  <text x="137.0" y="356.3" text-anchor="middle" font-size="12" fill="#1e293b">员</text>
-  <text x="137.0" y="371.3" text-anchor="middle" font-size="12" fill="#1e293b">信</text>
-  <text x="137.0" y="386.3" text-anchor="middle" font-size="12" fill="#1e293b">息</text>
+  <text x="137.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">单</text>
+  <text x="137.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">位</text>
+  <text x="137.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">信</text>
+  <text x="137.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">息</text>
   <rect x="160.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="177.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">批</text>
-  <text x="177.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">量</text>
-  <text x="177.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">导</text>
-  <text x="177.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">入</text>
+  <text x="177.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">账</text>
+  <text x="177.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">号</text>
+  <text x="177.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">冻</text>
+  <text x="177.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">结</text>
   <rect x="271.0" y="172.0" width="36.0" height="100.0" fill="#fef8ee" stroke="#d97706" stroke-width="1.1"/>
   <text x="289.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">审</text>
   <text x="289.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">核</text>
@@ -75,10 +74,10 @@
   <text x="309.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">审</text>
   <text x="309.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">核</text>
   <rect x="332.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="349.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">时</text>
-  <text x="349.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">效</text>
-  <text x="349.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">监</text>
-  <text x="349.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">管</text>
+  <text x="349.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">申</text>
+  <text x="349.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">诉</text>
+  <text x="349.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">审</text>
+  <text x="349.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">核</text>
   <rect x="443.0" y="172.0" width="36.0" height="100.0" fill="#fef8ee" stroke="#d97706" stroke-width="1.1"/>
   <text x="461.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">业</text>
   <text x="461.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">务</text>
@@ -253,35 +252,29 @@
   <text x="1301.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">改</text>
   <text x="1301.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">下</text>
   <text x="1301.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">架</text>
-  <rect x="1395.0" y="172.0" width="36.0" height="100.0" fill="#fef8ee" stroke="#d97706" stroke-width="1.1"/>
-  <text x="1413.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">系</text>
-  <text x="1413.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">统</text>
-  <text x="1413.0" y="234.2" text-anchor="middle" font-size="12.5" fill="#1e293b">管</text>
-  <text x="1413.0" y="249.8" text-anchor="middle" font-size="12.5" fill="#1e293b">理</text>
-  <line x1="1413.0" y1="272.0" x2="1413.0" y2="292.0" stroke="#94a3b8" stroke-width="1.2"/>
-  <line x1="1353.0" y1="292.0" x2="1473.0" y2="292.0" stroke="#94a3b8" stroke-width="1.2"/>
+  <rect x="1375.0" y="172.0" width="36.0" height="100.0" fill="#fef8ee" stroke="#d97706" stroke-width="1.1"/>
+  <text x="1393.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">分</text>
+  <text x="1393.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">类</text>
+  <text x="1393.0" y="234.2" text-anchor="middle" font-size="12.5" fill="#1e293b">管</text>
+  <text x="1393.0" y="249.8" text-anchor="middle" font-size="12.5" fill="#1e293b">理</text>
+  <line x1="1393.0" y1="272.0" x2="1393.0" y2="292.0" stroke="#94a3b8" stroke-width="1.2"/>
+  <line x1="1353.0" y1="292.0" x2="1433.0" y2="292.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="1353.0" y1="292.0" x2="1353.0" y2="306.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="1393.0" y1="292.0" x2="1393.0" y2="306.0" stroke="#94a3b8" stroke-width="1.2"/>
   <line x1="1433.0" y1="292.0" x2="1433.0" y2="306.0" stroke="#94a3b8" stroke-width="1.2"/>
-  <line x1="1473.0" y1="292.0" x2="1473.0" y2="306.0" stroke="#94a3b8" stroke-width="1.2"/>
   <rect x="1336.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="1353.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">账</text>
-  <text x="1353.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">号</text>
-  <text x="1353.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">管</text>
-  <text x="1353.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">理</text>
+  <text x="1353.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">分</text>
+  <text x="1353.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">类</text>
+  <text x="1353.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">列</text>
+  <text x="1353.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">表</text>
   <rect x="1376.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="1393.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">参</text>
-  <text x="1393.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">数</text>
-  <text x="1393.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">配</text>
-  <text x="1393.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">置</text>
+  <text x="1393.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">新</text>
+  <text x="1393.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">增</text>
+  <text x="1393.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">分</text>
+  <text x="1393.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">类</text>
   <rect x="1416.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="1433.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">数</text>
-  <text x="1433.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">据</text>
-  <text x="1433.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">字</text>
-  <text x="1433.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">典</text>
-  <rect x="1456.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#d97706" stroke-width="1.0"/>
-  <text x="1473.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">操</text>
-  <text x="1473.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">作</text>
-  <text x="1473.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">日</text>
-  <text x="1473.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">志</text>
+  <text x="1433.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">删</text>
+  <text x="1433.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">除</text>
+  <text x="1433.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">分</text>
+  <text x="1433.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">类</text>
 </svg>

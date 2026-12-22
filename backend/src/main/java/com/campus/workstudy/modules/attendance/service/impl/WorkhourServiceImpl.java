@@ -24,6 +24,8 @@ import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
 import com.campus.workstudy.modules.job.entity.JobPosition;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
 import com.campus.workstudy.modules.notice.service.MessageService;
+import com.campus.workstudy.modules.salary.entity.WorkSalarySettlement;
+import com.campus.workstudy.modules.salary.mapper.WorkSalarySettlementMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class WorkhourServiceImpl implements WorkhourService {
 
     private final WorkWorkhourMapper workhourMapper;
     private final WorkWorkhourAppealMapper appealMapper;
+    private final WorkSalarySettlementMapper settlementMapper;
     private final EmploymentMapper employmentMapper;
     private final JobPositionMapper jobPositionMapper;
     private final StudentProfileMapper studentProfileMapper;
@@ -223,6 +226,21 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (!"PENDING_REVIEW".equals(appeal.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
         }
+        WorkWorkhour wh = workhourMapper.selectById(appeal.getWorkhourId());
+        // 申诉成立会修改工时并回到待确认；若该日已被不可编辑的结算单覆盖（已提交/审核/发放），
+        // 修改后的工时无法进入结算（周期重叠校验拦截），故明确拦截并指引走工资申诉差额通道
+        if (Boolean.TRUE.equals(request.getApproved()) && wh != null) {
+            List<WorkSalarySettlement> covered = settlementMapper.selectList(Wrappers.<WorkSalarySettlement>lambdaQuery()
+                    .eq(WorkSalarySettlement::getEmploymentId, wh.getEmploymentId())
+                    .le(WorkSalarySettlement::getPeriodStart, wh.getPeriodEnd())
+                    .ge(WorkSalarySettlement::getPeriodEnd, wh.getPeriodStart())
+                    .ne(WorkSalarySettlement::getStatus, "PENDING_SUBMIT"));
+            if (!covered.isEmpty()) {
+                throw new BizException(ResultCode.ILLEGAL_STATE,
+                        "该日工时已被结算单覆盖（已进入审核/发放流程），无法通过工时申诉修正；"
+                                + "请由学生在工资页对该结算单发起工资申诉，审核通过后按差额重新结算");
+            }
+        }
         // 条件更新，防止重复审核
         String nextStatus = Boolean.TRUE.equals(request.getApproved()) ? "APPROVED" : "REJECTED";
         int rows = appealMapper.update(null, new LambdaUpdateWrapper<WorkWorkhourAppeal>()
@@ -234,7 +252,6 @@ public class WorkhourServiceImpl implements WorkhourService {
             throw new BizException(ResultCode.ILLEGAL_STATE, "申诉已处理");
         }
 
-        WorkWorkhour wh = workhourMapper.selectById(appeal.getWorkhourId());
         if (wh != null) {
             // 申诉处理完毕回到待确认：同意则按期望工时修正，驳回则维持原工时由单位重新确认
             LambdaUpdateWrapper<WorkWorkhour> update = new LambdaUpdateWrapper<WorkWorkhour>()
@@ -414,9 +431,16 @@ public class WorkhourServiceImpl implements WorkhourService {
                     vo.setSettlementType(job.getSettlementType());
                     BigDecimal price = employment.getSalaryStandard() == null ? BigDecimal.ZERO : employment.getSalaryStandard();
                     if ("PER_SHIFT".equals(job.getSettlementType())) {
-                        long days = rows.stream().filter(x -> x.getEmploymentId().equals(r.getEmploymentId())
-                                && x.getWorkHours() != null && x.getWorkHours().signum() > 0).count();
-                        vo.setEstimatedAmount(price.multiply(BigDecimal.valueOf(Math.max(1, days))).setScale(2, java.math.RoundingMode.HALF_UP));
+                        // 班次数按周期内「有工时的天数」从库中计次（周/月聚合行在内存中仅一行，不能按行数计），
+                        // 与结算单 shiftCount 口径一致，避免同周多班预估恒为单班价
+                        Long shifts = workhourMapper.selectCount(Wrappers.<WorkWorkhour>lambdaQuery()
+                                .eq(WorkWorkhour::getEmploymentId, r.getEmploymentId())
+                                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
+                                .ge(WorkWorkhour::getPeriodStart, r.getPeriodStart())
+                                .le(WorkWorkhour::getPeriodEnd, r.getPeriodEnd())
+                                .gt(WorkWorkhour::getWorkHours, BigDecimal.ZERO));
+                        long count = shifts == null ? 0 : shifts;
+                        vo.setEstimatedAmount(price.multiply(BigDecimal.valueOf(Math.max(1, count))).setScale(2, java.math.RoundingMode.HALF_UP));
                     } else {
                         BigDecimal hours = r.getWorkHours() == null ? BigDecimal.ZERO : r.getWorkHours();
                         vo.setEstimatedAmount(price.multiply(hours).setScale(2, java.math.RoundingMode.HALF_UP));

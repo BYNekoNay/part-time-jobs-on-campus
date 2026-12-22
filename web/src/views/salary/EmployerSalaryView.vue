@@ -64,7 +64,7 @@
         <el-input v-model="createForm.unitPrice" disabled />
       </el-form-item>
       <el-form-item label="结算周期" required>
-        <el-date-picker v-model="createForm.period" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" style="width: 100%" />
+        <el-date-picker v-model="createForm.period" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" :disabled-date="disableFutureDate" style="width: 100%" />
       </el-form-item>
       <el-form-item label="扣除金额">
         <el-input-number v-model="createForm.deductionAmount" :min="0" :precision="2" style="width: 100%" />
@@ -108,6 +108,9 @@ const createForm = reactive({
 })
 
 const fmt = (v) => (v == null ? '0.00' : Number(v).toFixed(2))
+
+// 结算周期不可包含未来日期（与后端校验一致），防止月中按整月结算锁死剩余工时
+const disableFutureDate = (d) => d.getTime() > Date.now()
 
 function onEmploymentChange(id) {
   const emp = activeEmployments.value.find(e => e.id === id)

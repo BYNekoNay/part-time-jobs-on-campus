@@ -23,7 +23,7 @@
     <polygon points="310,548 400,588 310,628 220,588" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
     <text x="310" y="586" font-size="12" fill="#92400e">审核是否通过？</text>
     <line x1="310" y1="628" x2="310" y2="658" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-    <rect x="120" y="662" width="380" height="42" rx="8" fill="#eefbf3" stroke="#16a34a"/><text x="310" y="688">通过：单位发放并上传发放凭证</text>
+    <rect x="120" y="662" width="380" height="42" rx="8" fill="#eefbf3" stroke="#16a34a"/><text x="310" y="688">通过：单位发放并登记凭证编号</text>
     <line x1="310" y1="704" x2="310" y2="730" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
     <rect x="120" y="734" width="380" height="42" rx="8" fill="#eef4fb" stroke="#2b6cb0"/><text x="310" y="760">学生确认收到工资 / 反馈发放体验</text>
     <line x1="310" y1="776" x2="310" y2="804" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>

@@ -34,8 +34,8 @@
   <rect x="80.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#16a34a" stroke-width="1.0"/>
   <text x="97.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">资</text>
   <text x="97.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">质</text>
-  <text x="97.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">上</text>
-  <text x="97.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">传</text>
+  <text x="97.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">登</text>
+  <text x="97.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">记</text>
   <rect x="120.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#16a34a" stroke-width="1.0"/>
   <text x="137.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">审</text>
   <text x="137.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">核</text>
@@ -76,8 +76,8 @@
   <rect x="332.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#16a34a" stroke-width="1.0"/>
   <text x="349.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">岗</text>
   <text x="349.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">位</text>
-  <text x="349.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">取</text>
-  <text x="349.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">消</text>
+  <text x="349.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">删</text>
+  <text x="349.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">除</text>
   <rect x="423.0" y="172.0" width="36.0" height="100.0" fill="#f1faf4" stroke="#16a34a" stroke-width="1.1"/>
   <text x="441.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">报</text>
   <text x="441.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">名</text>

@@ -82,6 +82,10 @@ public class SalaryServiceImpl implements SalaryService {
                 || request.getPeriodEnd().isBefore(request.getPeriodStart())) {
             throw new BizException(ResultCode.BAD_REQUEST, "结算周期不合法");
         }
+        // 拒绝未来周期：防止月中按整月结算后，剩余日期工时被重叠校验锁死无法结算
+        if (request.getPeriodEnd().isAfter(LocalDate.now())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "结算周期不能包含未来日期，请选择截至今天的周期");
+        }
         Long employerId = resolveEmployerId(userId);
         Employment employment = employmentMapper.selectById(request.getEmploymentId());
         if (employment == null || !employerId.equals(employment.getEmployerId())) {
@@ -174,6 +178,7 @@ public class SalaryServiceImpl implements SalaryService {
         if (!employerId.equals(st.getEmployerId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权操作他人结算单", 403);
         }
+        ensureNoDisputingWorkhours(st);
         transition(settlementId, STATUS_SUBMIT, STATUS_ADMIN_REVIEW, null);
         notifyAdmins("工资结算待审核", "单位提交了《" + jobNameOf(st) + "》的工资结算单（应发 ¥" + st.getGrossAmount()
                 + "，实发 ¥" + st.getNetAmount() + "），请及时审核。", settlementId);
@@ -185,6 +190,9 @@ public class SalaryServiceImpl implements SalaryService {
         WorkSalarySettlement st = requireSettlement(settlementId);
         if (!STATUS_ADMIN_REVIEW.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待管理员审核状态的结算单可审核");
+        }
+        if (Boolean.TRUE.equals(request.getApproved())) {
+            ensureNoDisputingWorkhours(st);
         }
         String target = Boolean.TRUE.equals(request.getApproved()) ? STATUS_APPROVED : STATUS_SUBMIT;
         LambdaUpdateWrapper<WorkSalarySettlement> update = new LambdaUpdateWrapper<WorkSalarySettlement>()
@@ -209,6 +217,7 @@ public class SalaryServiceImpl implements SalaryService {
         if (!STATUS_APPROVED.equals(st.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅已审核待发放的结算单可发放");
         }
+        ensureNoDisputingWorkhours(st);
         LambdaUpdateWrapper<WorkSalarySettlement> update = new LambdaUpdateWrapper<WorkSalarySettlement>()
                 .eq(WorkSalarySettlement::getId, settlementId)
                 .eq(WorkSalarySettlement::getStatus, STATUS_APPROVED)
@@ -464,6 +473,20 @@ public class SalaryServiceImpl implements SalaryService {
     private boolean covered(WorkWorkhour workhour, WorkSalarySettlement settlement) {
         return !workhour.getPeriodStart().isBefore(settlement.getPeriodStart())
                 && !workhour.getPeriodEnd().isAfter(settlement.getPeriodEnd());
+    }
+
+    /** 提交/审核通过/发放前校验：结算周期内不得存在申诉中（DISPUTING）的日工时，防止按旧金额发放争议工时 */
+    private void ensureNoDisputingWorkhours(WorkSalarySettlement st) {
+        Long cnt = workhourMapper.selectCount(Wrappers.<WorkWorkhour>lambdaQuery()
+                .eq(WorkWorkhour::getEmploymentId, st.getEmploymentId())
+                .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
+                .ge(WorkWorkhour::getPeriodStart, st.getPeriodStart())
+                .le(WorkWorkhour::getPeriodEnd, st.getPeriodEnd())
+                .eq(WorkWorkhour::getConfirmStatus, "DISPUTING"));
+        if (cnt != null && cnt > 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE,
+                    "结算周期内存在申诉中的工时，请先处理工时申诉并重新生成结算单后再操作");
+        }
     }
 
     private void applyScope(com.baomidou.mybatisplus.core.conditions.Wrapper<WorkSalarySettlement> wrapper,

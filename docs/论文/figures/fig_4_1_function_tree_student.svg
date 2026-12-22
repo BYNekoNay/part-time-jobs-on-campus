@@ -59,13 +59,13 @@
   <rect x="212.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.0"/>
   <text x="229.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">简</text>
   <text x="229.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">历</text>
-  <text x="229.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">上</text>
-  <text x="229.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">传</text>
+  <text x="229.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">编</text>
+  <text x="229.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">号</text>
   <rect x="252.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.0"/>
-  <text x="269.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">推</text>
-  <text x="269.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">荐</text>
-  <text x="269.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">偏</text>
-  <text x="269.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">好</text>
+  <text x="269.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">兴</text>
+  <text x="269.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">趣</text>
+  <text x="269.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">特</text>
+  <text x="269.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">长</text>
   <rect x="363.0" y="172.0" width="36.0" height="100.0" fill="#f2f7fd" stroke="#2b6cb0" stroke-width="1.1"/>
   <text x="381.0" y="203.2" text-anchor="middle" font-size="12.5" fill="#1e293b">岗</text>
   <text x="381.0" y="218.8" text-anchor="middle" font-size="12.5" fill="#1e293b">位</text>
@@ -83,10 +83,11 @@
   <text x="321.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">搜</text>
   <text x="321.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">索</text>
   <rect x="344.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.0"/>
-  <text x="361.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">智</text>
-  <text x="361.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">能</text>
-  <text x="361.0" y="363.8" text-anchor="middle" font-size="12" fill="#1e293b">推</text>
-  <text x="361.0" y="378.8" text-anchor="middle" font-size="12" fill="#1e293b">荐</text>
+  <text x="361.0" y="326.3" text-anchor="middle" font-size="12" fill="#1e293b">多</text>
+  <text x="361.0" y="341.3" text-anchor="middle" font-size="12" fill="#1e293b">条</text>
+  <text x="361.0" y="356.3" text-anchor="middle" font-size="12" fill="#1e293b">件</text>
+  <text x="361.0" y="371.3" text-anchor="middle" font-size="12" fill="#1e293b">筛</text>
+  <text x="361.0" y="386.3" text-anchor="middle" font-size="12" fill="#1e293b">选</text>
   <rect x="384.0" y="306.0" width="34.0" height="92.0" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.0"/>
   <text x="401.0" y="333.8" text-anchor="middle" font-size="12" fill="#1e293b">岗</text>
   <text x="401.0" y="348.8" text-anchor="middle" font-size="12" fill="#1e293b">位</text>

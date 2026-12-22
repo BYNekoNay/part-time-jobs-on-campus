@@ -63,13 +63,13 @@
           <view class="field">
             <text class="field-label">结算周期</text>
             <view class="period-row">
-              <picker mode="date" :value="form.periodStart" @change="pickStart">
+              <picker mode="date" :value="form.periodStart" :end="todayStr" @change="pickStart">
                 <view class="picker-box half">
                   <text :class="{ placeholder: !form.periodStart }">{{ form.periodStart || '开始日期' }}</text>
                 </view>
               </picker>
               <text class="period-sep">~</text>
-              <picker mode="date" :value="form.periodEnd" @change="pickEnd">
+              <picker mode="date" :value="form.periodEnd" :end="todayStr" @change="pickEnd">
                 <view class="picker-box half">
                   <text :class="{ placeholder: !form.periodEnd }">{{ form.periodEnd || '结束日期' }}</text>
                 </view>
@@ -126,6 +126,9 @@ const form = reactive({
 })
 
 const fmt = (v) => (v == null ? '0.00' : Number(v).toFixed(2))
+
+// 结算周期不可包含未来日期（与后端校验一致）
+const todayStr = new Date().toLocaleDateString('sv-SE')
 
 const employmentText = computed(() => {
   const e = employments.value.find((x) => x.id === form.employmentId)
@@ -187,6 +190,9 @@ async function submitCreate() {
   }
   if (form.periodEnd < form.periodStart) {
     return uni.showToast({ title: '结束日期需晚于开始日期', icon: 'none' })
+  }
+  if (form.periodEnd > todayStr) {
+    return uni.showToast({ title: '结算周期不能包含未来日期', icon: 'none' })
   }
   if (!form.deductionDetail.trim()) {
     return uni.showToast({ title: '请填写扣除明细（无扣除填「无」）', icon: 'none' })

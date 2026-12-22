@@ -317,18 +317,23 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (!CORRECTABLE.contains(request.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "不支持的考勤状态: " + request.getStatus());
         }
-        attendance.setStatus(request.getStatus());
-        attendance.setUnitRemark(request.getUnitRemark());
-        attendance.setCorrectedBy(userId);
-        attendance.setCorrectedTime(LocalDateTime.now());
-        attendanceMapper.updateById(attendance);
-        // 联动当日工时：仅对待确认状态的日工时同步，已确认/申诉中不覆盖
+        // 先查当日工时：已确认/申诉中的工时禁止考勤修正，避免考勤改为缺勤而工时与工资仍按原金额发放
         WorkWorkhour day = workhourMapper.selectOne(Wrappers.<WorkWorkhour>lambdaQuery()
                 .eq(WorkWorkhour::getEmploymentId, attendance.getEmploymentId())
                 .eq(WorkWorkhour::getStatPeriod, PERIOD_DAY)
                 .eq(WorkWorkhour::getPeriodStart, attendance.getWorkDate())
                 .last("LIMIT 1"));
-        if (day != null && STATUS_PENDING.equals(day.getConfirmStatus())) {
+        if (day != null && !STATUS_PENDING.equals(day.getConfirmStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE,
+                    "该日工时已确认或正在申诉，禁止修正考勤；如工时记录有误，请由学生发起工时申诉，已结算的请走工资申诉");
+        }
+        attendance.setStatus(request.getStatus());
+        attendance.setUnitRemark(request.getUnitRemark());
+        attendance.setCorrectedBy(userId);
+        attendance.setCorrectedTime(LocalDateTime.now());
+        attendanceMapper.updateById(attendance);
+        // 联动当日工时：仅对待确认状态的日工时同步
+        if (day != null) {
             BigDecimal hours = ("ABSENT".equals(request.getStatus()) || "LEAVE_APPROVED".equals(request.getStatus()))
                     ? BigDecimal.ZERO
                     : computeHours(attendance.getCheckInTime(), attendance.getCheckOutTime());
