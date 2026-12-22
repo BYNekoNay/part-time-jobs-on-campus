@@ -241,6 +241,7 @@ public class SalaryServiceImpl implements SalaryService {
         }
         int rows = settlementMapper.update(null, new LambdaUpdateWrapper<WorkSalarySettlement>()
                 .eq(WorkSalarySettlement::getId, settlementId)
+                .eq(WorkSalarySettlement::getStatus, STATUS_PAID)
                 .eq(WorkSalarySettlement::getConfirmStatus, CONFIRM_UNCONFIRMED)
                 .set(WorkSalarySettlement::getConfirmStatus, CONFIRM_CONFIRMED));
         if (rows == 0) {

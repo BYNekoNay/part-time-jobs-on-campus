@@ -128,6 +128,8 @@ public class AuthServiceImpl implements AuthService {
             throw new BizException(ResultCode.ACCOUNT_FROZEN);
         }
         redisTemplate.delete(failKey);
+        // 单端登录策略：新登录使旧 access token 立即失效，并覆盖唯一 refresh token
+        tokenVersionStore.increment(user.getId());
         return issueTokens(user);
     }
 
@@ -278,8 +280,8 @@ public class AuthServiceImpl implements AuthService {
         profile.setContactName(request.getContactName());
         profile.setContactPhone(request.getContactPhone());
         profile.setStatus("PENDING_REVIEW");
-        // 新注册单位默认信用等级 B（对应保证金比例配置 B 档）
-        profile.setReputationLevel("B");
+        // 新注册单位初始信誉分 100，按等级规则对应 S 档（后续随信誉分变动自动重算）
+        profile.setReputationLevel("S");
         profile.setReputationScore(new BigDecimal("100.00"));
         employerProfileMapper.insert(profile);
     }

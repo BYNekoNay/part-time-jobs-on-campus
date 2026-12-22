@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.context.UserContext;
 import com.campus.workstudy.common.result.Result;
 import com.campus.workstudy.modules.application.dto.DepositAdjustRequest;
+import com.campus.workstudy.modules.application.dto.SelfRechargeRequest;
 import com.campus.workstudy.modules.application.entity.DepositConfig;
 import com.campus.workstudy.modules.application.entity.DepositRecord;
 import com.campus.workstudy.modules.application.service.DepositService;
@@ -59,14 +60,15 @@ public class DepositController {
                 "frozen", depositService.frozenOf(employerId)));
     }
 
-    @Operation(summary = "单位自助充值保证金（演示环境模拟支付）")
+    @Operation(summary = "单位自助充值保证金（毕业设计演示环境模拟支付）")
     @RequireRole({"EMPLOYER"})
     @PostMapping("/self-recharge")
-    public Result<java.util.Map<String, Object>> selfRecharge(@Valid @RequestBody DepositAdjustRequest request) {
+    public Result<java.util.Map<String, Object>> selfRecharge(@Valid @RequestBody SelfRechargeRequest request) {
         Long employerId = resolveEmployerId();
-        String biz = StringUtils.hasText(request.getRelateBiz()) ? request.getRelateBiz() : "SELF_" + System.currentTimeMillis();
+        String biz = StringUtils.hasText(request.getRelateBiz()) ? request.getRelateBiz().trim()
+                : "SELF_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
         depositService.recharge(UserContext.userId(), employerId, request.getAmount(), biz,
-                StringUtils.hasText(request.getRemark()) ? request.getRemark() : "单位自助充值");
+                StringUtils.hasText(request.getRemark()) ? request.getRemark() : "单位自助充值（毕业设计模拟支付）");
         return Result.ok(java.util.Map.of("available", depositService.balanceOf(employerId),
                 "frozen", depositService.frozenOf(employerId)));
     }

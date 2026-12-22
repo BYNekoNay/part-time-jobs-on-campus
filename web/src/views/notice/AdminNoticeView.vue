@@ -15,8 +15,8 @@
         </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'info'" size="small">
-              {{ row.status === 'PUBLISHED' ? '已发布' : '草稿' }}
+            <el-tag :type="noticeStatus(row.status).type" size="small">
+              {{ noticeStatus(row.status).label }}
             </el-tag>
           </template>
         </el-table-column>
@@ -27,7 +27,7 @@
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <el-button size="small" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.status === 'PUBLISHED'" size="small" link type="warning" @click="toggleStatus(row, 'DRAFT')">下架</el-button>
+            <el-button v-if="row.status === 'PUBLISHED'" size="small" link type="warning" @click="toggleStatus(row, 'OFFLINE')">下架</el-button>
             <el-button v-else size="small" link type="success" @click="toggleStatus(row, 'PUBLISHED')">发布</el-button>
           </template>
         </el-table-column>
@@ -58,6 +58,7 @@
           <el-radio-group v-model="form.status">
             <el-radio-button value="PUBLISHED">立即发布</el-radio-button>
             <el-radio-button value="DRAFT">存为草稿</el-radio-button>
+            <el-radio-button value="OFFLINE">已下架</el-radio-button>
           </el-radio-group>
         </el-form-item>
       </el-form>
@@ -85,6 +86,11 @@ const form = ref({ id: null, title: '', content: '', targetType: 'ALL', status: 
 
 const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
 const targetLabel = (t) => ({ ALL: '全体', STUDENT: '学生', EMPLOYER: '单位' }[t] || t)
+const noticeStatus = (s) => ({
+  PUBLISHED: { label: '已发布', type: 'success' },
+  OFFLINE: { label: '已下架', type: 'warning' },
+  DRAFT: { label: '草稿', type: 'info' }
+}[s] || { label: s || '-', type: 'info' })
 
 async function load() {
   loading.value = true
