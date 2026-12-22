@@ -166,7 +166,7 @@
           </el-menu-item>
         </template>
       </el-menu>
-      <div class="aside-foot">香芋 · 奶甜 v1.4.5</div>
+      <div class="aside-foot">香芋 · 奶甜 v1.5.0</div>
     </el-aside>
 
     <el-container>
