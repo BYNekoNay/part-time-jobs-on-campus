@@ -72,6 +72,10 @@ request.interceptors.request.use((config) => {
 
 request.interceptors.response.use(
   (response) => {
+    // blob 二进制流（CSV 导出等）直接放行返回 Blob，不走业务 code 解析
+    if (response.config.responseType === 'blob' || response.data instanceof Blob) {
+      return response.data
+    }
     const res = response.data
     if (res.code === 0) {
       return res
@@ -106,7 +110,12 @@ request.interceptors.response.use(
       redirectLogin()
       ElMessage.error('登录已过期，请重新登录')
     } else if (!isAuthCall) {
-      toastError(error.response?.data?.message || error.message || '网络异常')
+      let msg = error.response?.data?.message
+      // blob 请求失败时后端错误体也是 Blob，尝试解析出业务 message
+      if (!msg && error.response?.data instanceof Blob) {
+        try { msg = JSON.parse(await error.response.data.text()).message } catch (_) { /* 非 JSON 忽略 */ }
+      }
+      toastError(msg || error.message || '网络异常')
     }
     return Promise.reject(error)
   }

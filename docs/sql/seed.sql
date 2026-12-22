@@ -1,6 +1,8 @@
 -- =====================================================================
 -- 高校勤工助学管理系统 seed.sql（演示/种子数据）
--- 版本：V1.3 ｜ 日期：2026-12 ｜ 对应文档：《数据库表清单》
+-- 版本：V1.4 ｜ 日期：2026-12 ｜ 对应文档：《数据库表清单》
+-- V1.4：考勤/工时/工资/请假日期改为相对 CURDATE()（D-2/D-1 已确认并入已结算周期，D 当天待确认），
+--       任意日期重导后与工时页默认今天、工资趋势近 8 周窗口对齐
 -- V1.3：保证金种子改为公式可复算金额，补 RECHARGE 初始充值，流水方向与代码语义一致
 -- 用法：应用启动时 Flyway 自动建表（V1/V2）；再执行本脚本（也可执行 docs/sql/schema.sql 后执行），全部使用固定 id 保证演示可复现
 --
@@ -154,33 +156,38 @@ INSERT INTO `work_application_appeal` (`application_id`,`student_id`,`reason`,`s
 (4,2,'单位以"名额已满"拒绝，但岗位仍显示在招，申请复核','PENDING_REVIEW',DATE_ADD(NOW(), INTERVAL 7 DAY));
 
 INSERT INTO `work_employment` (`id`,`application_id`,`job_id`,`student_id`,`employer_id`,`salary_standard`,`settlement_type`,`status`,`start_time`,`deposit_status`) VALUES
-(1,1,1,1,1,20.00,'HOURLY','ACTIVE','2026-09-01 18:00:00','PAID');
+(1,1,1,1,1,20.00,'HOURLY','ACTIVE',TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 2 DAY), '18:00:00'),'PAID');
 
 -- ---------------------------------------------------------------------
 -- 7. 考勤 / 请假 / 工时
+-- 口径：日期全部相对 CURDATE()（D=导入当天），与报名截止 NOW() 同一时间基准，
+--   保证任意日期重导 seed 后：工时页默认（今天）可见待确认工时、
+--   工资趋势（近 8 周）包含已发放记录，不再与默认时间窗口错位。
+--   D-2/D-1 两条已确认日工时进入已结算周期；D 当天迟到考勤对应待确认工时。
 -- ---------------------------------------------------------------------
 INSERT INTO `work_attendance` (`employment_id`,`student_id`,`work_date`,`check_in_time`,`check_out_time`,`status`) VALUES
-(1,1,'2026-09-01','2026-09-01 18:00:00','2026-09-01 20:00:00','NORMAL'),
-(1,1,'2026-09-02','2026-09-02 18:00:00','2026-09-02 19:30:00','NORMAL'),
-(1,1,'2026-09-03','2026-09-03 18:10:00','2026-09-03 20:00:00','LATE');
+(1,1,DATE_SUB(CURDATE(), INTERVAL 2 DAY),TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 2 DAY), '18:00:00'),TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 2 DAY), '20:00:00'),'NORMAL'),
+(1,1,DATE_SUB(CURDATE(), INTERVAL 1 DAY),TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '18:00:00'),TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '19:30:00'),'NORMAL'),
+(1,1,CURDATE(),TIMESTAMP(CURDATE(), '18:10:00'),TIMESTAMP(CURDATE(), '20:00:00'),'LATE');
 
 INSERT INTO `work_leave_request` (`employment_id`,`student_id`,`leave_type`,`reason`,`start_time`,`end_time`,`status`,`audit_time`) VALUES
-(1,1,'PERSONAL','课程冲突，请假一次','2026-09-04 18:00:00','2026-09-04 20:00:00','APPROVED','2026-09-03 10:00:00');
+(1,1,'PERSONAL','课程冲突，请假一次',TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '18:00:00'),TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '20:00:00'),'APPROVED',TIMESTAMP(CURDATE(), '10:00:00'));
 
 INSERT INTO `work_workhour` (`employment_id`,`student_id`,`stat_period`,`period_start`,`period_end`,`work_hours`,`confirm_status`,`confirmed_by`,`confirm_time`) VALUES
-(1,1,'DAY','2026-09-01','2026-09-01',2.00,'CONFIRMED',5,'2026-09-01 20:05:00'),
-(1,1,'DAY','2026-09-02','2026-09-02',1.50,'CONFIRMED',5,'2026-09-02 19:35:00'),
-(1,1,'DAY','2026-09-03','2026-09-03',1.83,'PENDING',NULL,NULL);
+(1,1,'DAY',DATE_SUB(CURDATE(), INTERVAL 2 DAY),DATE_SUB(CURDATE(), INTERVAL 2 DAY),2.00,'CONFIRMED',5,TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 2 DAY), '20:05:00')),
+(1,1,'DAY',DATE_SUB(CURDATE(), INTERVAL 1 DAY),DATE_SUB(CURDATE(), INTERVAL 1 DAY),1.50,'CONFIRMED',5,TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '19:35:00')),
+(1,1,'DAY',CURDATE(),CURDATE(),1.83,'PENDING',NULL,NULL);
 
 -- ---------------------------------------------------------------------
 -- 8. 工资结算
--- 口径：周期 09-01~09-02 仅覆盖两条已确认日工时（2.00+1.50=3.50h）；
---   09-03 待确认工时不在已结算周期内，确认后可正常生成新结算单；
---   PAID 单补齐 paid_amount/pay_time，已发=实发，申诉成立重提时按 paid_amount 抵扣差额。
+-- 口径：周期 D-2~D-1 仅覆盖两条已确认日工时（2.00+1.50=3.50h）；
+--   D 当天待确认工时不在已结算周期内，确认后可正常生成新结算单；
+--   PAID 单补齐 paid_amount/pay_time，已发=实发，申诉成立重提时按 paid_amount 抵扣差额；
+--   审核/发放时间在 D-1 晚间（工时确认之后），落在近 8 周趋势窗口内。
 -- ---------------------------------------------------------------------
 INSERT INTO `work_salary_settlement`
 (`employment_id`,`student_id`,`employer_id`,`period_start`,`period_end`,`work_hours`,`unit_price`,`gross_amount`,`deduction_amount`,`net_amount`,`deduction_detail`,`status`,`paid_amount`,`pay_time`,`confirm_status`,`audit_time`) VALUES
-(1,1,1,'2026-09-01','2026-09-02',3.50,20.00,70.00,0.00,70.00,NULL,'PAID',70.00,'2026-09-08 10:05:00','CONFIRMED','2026-09-08 10:00:00');
+(1,1,1,DATE_SUB(CURDATE(), INTERVAL 2 DAY),DATE_SUB(CURDATE(), INTERVAL 1 DAY),3.50,20.00,70.00,0.00,70.00,NULL,'PAID',70.00,TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '20:35:00'),'CONFIRMED',TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '20:30:00'));
 
 -- ---------------------------------------------------------------------
 -- 9. 保证金
