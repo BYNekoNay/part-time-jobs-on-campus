@@ -174,10 +174,13 @@ INSERT INTO `work_workhour` (`employment_id`,`student_id`,`stat_period`,`period_
 
 -- ---------------------------------------------------------------------
 -- 8. 工资结算
+-- 口径：周期 09-01~09-02 仅覆盖两条已确认日工时（2.00+1.50=3.50h）；
+--   09-03 待确认工时不在已结算周期内，确认后可正常生成新结算单；
+--   PAID 单补齐 paid_amount/pay_time，已发=实发，申诉成立重提时按 paid_amount 抵扣差额。
 -- ---------------------------------------------------------------------
 INSERT INTO `work_salary_settlement`
-(`employment_id`,`student_id`,`employer_id`,`period_start`,`period_end`,`work_hours`,`unit_price`,`gross_amount`,`deduction_amount`,`net_amount`,`deduction_detail`,`status`,`confirm_status`,`audit_time`) VALUES
-(1,1,1,'2026-09-01','2026-09-07',3.50,20.00,70.00,0.00,70.00,NULL,'PAID','CONFIRMED','2026-09-08 10:00:00');
+(`employment_id`,`student_id`,`employer_id`,`period_start`,`period_end`,`work_hours`,`unit_price`,`gross_amount`,`deduction_amount`,`net_amount`,`deduction_detail`,`status`,`paid_amount`,`pay_time`,`confirm_status`,`audit_time`) VALUES
+(1,1,1,'2026-09-01','2026-09-02',3.50,20.00,70.00,0.00,70.00,NULL,'PAID',70.00,'2026-09-08 10:05:00','CONFIRMED','2026-09-08 10:00:00');
 
 -- ---------------------------------------------------------------------
 -- 9. 保证金

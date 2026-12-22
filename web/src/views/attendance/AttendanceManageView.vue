@@ -76,6 +76,7 @@
     <el-dialog v-model="correctVisible" title="修正考勤" width="440px" append-to-body>
       <el-form label-width="80px">
         <el-form-item label="学生">{{ target?.studentName }} · {{ target?.workDate }}</el-form-item>
+        <el-alert type="info" :closable="false" show-icon title="仅当日工时为待确认时可修正考勤；已确认/申诉中的工时将被拦截，请走工时申诉，已结算的请走工资申诉" style="margin-bottom: 12px" />
         <el-form-item label="状态" required>
           <el-select v-model="form.status" style="width: 100%">
             <el-option v-for="(v, k) in ATTENDANCE_STATUS" :key="k" :label="v.label" :value="k" />
