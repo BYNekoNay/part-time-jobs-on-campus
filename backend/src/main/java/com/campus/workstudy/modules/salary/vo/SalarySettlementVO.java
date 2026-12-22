@@ -26,11 +26,14 @@ public class SalarySettlementVO {
     private BigDecimal unitPrice;
     private BigDecimal grossAmount;
     private BigDecimal deductionAmount;
+    private BigDecimal paidAmount;
+
     private BigDecimal netAmount;
     private String deductionDetail;
     private String status;
     private Long voucherId;
     private String confirmStatus;
     private LocalDateTime auditTime;
+    private LocalDateTime payTime;
     private LocalDateTime createTime;
 }

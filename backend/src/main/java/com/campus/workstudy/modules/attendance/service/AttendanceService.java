@@ -2,6 +2,7 @@ package com.campus.workstudy.modules.attendance.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.modules.attendance.dto.AttendanceCorrectRequest;
+import com.campus.workstudy.modules.attendance.dto.AttendanceManualRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckInRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckOutRequest;
 import com.campus.workstudy.modules.attendance.vo.AttendanceVO;
@@ -22,4 +23,6 @@ public interface AttendanceService {
     List<TodayAttendanceVO> today(Long userId);
 
     void correct(Long userId, Long attendanceId, AttendanceCorrectRequest request);
+
+    Long manual(Long userId, AttendanceManualRequest request);
 }

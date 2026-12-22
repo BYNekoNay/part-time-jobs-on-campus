@@ -9,6 +9,7 @@
               <el-option v-for="(v, k) in SALARY_STATUS" :key="k" :label="v.label" :value="k" />
             </el-select>
           </div>
+          <el-button @click="doExport">导出 CSV</el-button>
         </div>
       </template>
 
@@ -27,6 +28,9 @@
         </el-table-column>
         <el-table-column label="扣除" width="90">
           <template #default="{ row }">¥{{ fmt(row.deductionAmount) }}</template>
+        </el-table-column>
+        <el-table-column label="已发" width="90">
+          <template #default="{ row }">¥{{ fmt(row.paidAmount) }}</template>
         </el-table-column>
         <el-table-column label="实发" width="90">
           <template #default="{ row }"><span class="hl">¥{{ fmt(row.netAmount) }}</span></template>
@@ -114,7 +118,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getSalaries, auditSalary, paySalary, getSalaryAppeals, auditSalaryAppeal } from '@/api/salary'
+import { getSalaries, auditSalary, paySalary, getSalaryAppeals, auditSalaryAppeal, exportSalaries } from '@/api/salary'
 import { salaryStatus, salaryAppealType, appealStatus, SALARY_STATUS } from '@/utils/constants'
 
 const list = ref([])
@@ -147,6 +151,23 @@ async function load() {
   }
 }
 
+async function doExport() {
+  try {
+    const params = {}
+    if (statusFilter.value) params.status = statusFilter.value
+    const blob = await exportSalaries(params)
+    const url = window.URL.createObjectURL(new Blob([blob]))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = '工资结算单.csv'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+  } catch (e) {
+    ElMessage.error('导出失败，请稍后重试')
+  }
+}
 function reload() { pagination.current = 1; load() }
 function onPage(page) { pagination.current = page; load() }
 

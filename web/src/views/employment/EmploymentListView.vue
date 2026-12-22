@@ -99,8 +99,13 @@ function reload() { pagination.current = 1; load() }
 function onPage(page) { pagination.current = page; load() }
 
 async function doExit(row) {
-  await ElMessageBox.confirm(`确定申请退出「${row.jobName}」的雇佣吗？需等待单位审批`, '申请退出', { type: 'warning' })
-  await requestExitEmployment(row.id)
+  const { value } = await ElMessageBox.prompt('请填写退出原因', '申请退出', {
+    confirmButtonText: '提交',
+    cancelButtonText: '取消',
+    inputPlaceholder: '例如：课程冲突、个人原因等',
+    inputValidator: (v) => (v && v.trim() ? true : '请填写退出原因')
+  })
+  await requestExitEmployment(row.id, value.trim())
   ElMessage.success('退出申请已提交')
   reload()
 }

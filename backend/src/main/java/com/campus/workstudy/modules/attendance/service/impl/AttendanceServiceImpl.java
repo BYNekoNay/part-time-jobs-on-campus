@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -8,6 +9,7 @@ import com.campus.workstudy.common.result.ResultCode;
 import com.campus.workstudy.modules.application.entity.Employment;
 import com.campus.workstudy.modules.application.mapper.EmploymentMapper;
 import com.campus.workstudy.modules.attendance.dto.AttendanceCorrectRequest;
+import com.campus.workstudy.modules.attendance.dto.AttendanceManualRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckInRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckOutRequest;
 import com.campus.workstudy.modules.attendance.entity.WorkAttendance;
@@ -100,7 +102,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (existing != null) {
             existing.setCheckInTime(LocalDateTime.now());
             if (existing.getStatus() == null || !CORRECTABLE.contains(existing.getStatus())) {
-                existing.setStatus(STATUS_NORMAL);
+                existing.setStatus(autoStatus(jobPositionMapper.selectById(employment.getJobId()), LocalDateTime.now(), null));
             }
             attendanceMapper.updateById(existing);
             return existing.getId();
@@ -109,8 +111,10 @@ public class AttendanceServiceImpl implements AttendanceService {
         attendance.setEmploymentId(employment.getId());
         attendance.setStudentId(studentId);
         attendance.setWorkDate(today);
-        attendance.setCheckInTime(LocalDateTime.now());
-        attendance.setStatus(STATUS_NORMAL);
+        LocalDateTime nowIn = LocalDateTime.now();
+        attendance.setCheckInTime(nowIn);
+        JobPosition job = jobPositionMapper.selectById(employment.getJobId());
+        attendance.setStatus(autoStatus(job, nowIn, null));
         attendanceMapper.insert(attendance);
         return attendance.getId();
     }
@@ -134,10 +138,17 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new BizException(ResultCode.BAD_REQUEST, "签退时间必须晚于签到时间");
         }
         // 条件更新，防止并发重复签退
+        String newStatus = attendance.getStatus();
+        if (STATUS_NORMAL.equals(newStatus) || STATUS_PENDING.equals(newStatus)) {
+            Employment emp = employmentMapper.selectById(attendance.getEmploymentId());
+            JobPosition job = emp == null ? null : jobPositionMapper.selectById(emp.getJobId());
+            newStatus = autoStatus(job, attendance.getCheckInTime(), now);
+        }
         int rows = attendanceMapper.update(null, new LambdaUpdateWrapper<WorkAttendance>()
                 .eq(WorkAttendance::getId, attendance.getId())
                 .isNull(WorkAttendance::getCheckOutTime)
-                .set(WorkAttendance::getCheckOutTime, now));
+                .set(WorkAttendance::getCheckOutTime, now)
+                .set(WorkAttendance::getStatus, newStatus));
         if (rows == 0) {
             throw new BizException(ResultCode.DATA_CONFLICT, "今日已签退");
         }
@@ -174,6 +185,80 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long manual(Long userId, AttendanceManualRequest request) {
+        Long employerId = resolveEmployerId(userId);
+        Employment employment = requireActiveEmployment(request.getEmploymentId());
+        if (!employerId.equals(employment.getEmployerId())) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权操作该雇佣记录", 403);
+        }
+        LocalDate workDate = request.getWorkDate() != null ? request.getWorkDate() : request.getCheckInTime().toLocalDate();
+        if (request.getCheckOutTime() != null && !request.getCheckOutTime().isAfter(request.getCheckInTime())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "签退时间必须晚于签到时间");
+        }
+        WorkAttendance existing = attendanceMapper.selectOne(Wrappers.<WorkAttendance>lambdaQuery()
+                .eq(WorkAttendance::getEmploymentId, employment.getId())
+                .eq(WorkAttendance::getWorkDate, workDate)
+                .last("LIMIT 1"));
+        if (existing != null) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该日期已有考勤记录，请使用修正功能");
+        }
+        JobPosition job = jobPositionMapper.selectById(employment.getJobId());
+        String status = StringUtils.hasText(request.getStatus())
+                ? request.getStatus() : autoStatus(job, request.getCheckInTime(), request.getCheckOutTime());
+        if (!CORRECTABLE.contains(status)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "考勤状态不合法");
+        }
+        WorkAttendance att = new WorkAttendance();
+        att.setEmploymentId(employment.getId());
+        att.setStudentId(employment.getStudentId());
+        att.setWorkDate(workDate);
+        att.setCheckInTime(request.getCheckInTime());
+        att.setCheckOutTime(request.getCheckOutTime());
+        att.setStatus(status);
+        att.setUnitRemark(request.getUnitRemark());
+        att.setCorrectedBy(employerId);
+        att.setCorrectedTime(LocalDateTime.now());
+        attendanceMapper.insert(att);
+        if (att.getCheckOutTime() != null) {
+            upsertDayWorkhour(employment.getStudentId(), att);
+        }
+        return att.getId();
+    }
+
+    private String autoStatus(JobPosition job, LocalDateTime checkIn, LocalDateTime checkOut) {
+        if (job == null || !StringUtils.hasText(job.getWorkTimeDesc())) {
+            return STATUS_NORMAL;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})[:：](\\d{2})").matcher(job.getWorkTimeDesc());
+        java.util.List<String> times = new java.util.ArrayList<>();
+        while (m.find()) {
+            times.add(m.group(1) + ":" + m.group(2));
+        }
+        if (times.isEmpty()) {
+            return STATUS_NORMAL;
+        }
+        LocalDate date = checkIn.toLocalDate();
+        if (times.size() >= 2) {
+            String[] start = times.get(0).split(":");
+            LocalDateTime expectStart = date.atTime(Integer.parseInt(start[0]), Integer.parseInt(start[1]));
+            if (checkIn.isAfter(expectStart.plusMinutes(1))) {
+                return "LATE";
+            }
+            if (checkOut != null) {
+                String[] end = times.get(times.size() - 1).split(":");
+                LocalDateTime expectEnd = date.atTime(Integer.parseInt(end[0]), Integer.parseInt(end[1]));
+                if (expectEnd.isBefore(expectStart)) {
+                    expectEnd = expectEnd.plusDays(1);
+                }
+                if (checkOut.isBefore(expectEnd)) {
+                    return "EARLY_LEAVE";
+                }
+            }
+        }
+        return STATUS_NORMAL;
+    }
+    @Override
     public Page<AttendanceVO> page(Long userId, String userType, Long employmentId, String status,
                                    LocalDate startDate, LocalDate endDate, Long page, Long size) {
         var wrapper = Wrappers.<WorkAttendance>lambdaQuery();
@@ -193,7 +278,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .orderByDesc(WorkAttendance::getWorkDate)
                 .orderByDesc(WorkAttendance::getId);
 
-        Page<WorkAttendance> paged = attendanceMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkAttendance> paged = attendanceMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<AttendanceVO> records = toVOList(paged.getRecords());
         Page<AttendanceVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -292,10 +377,13 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (!to.isAfter(from)) {
             return BigDecimal.ZERO;
         }
-        double hours = Duration.between(from, to).toMinutes() / 60.0;
+        BigDecimal seconds = BigDecimal.valueOf(Duration.between(from, to).getSeconds());
+        BigDecimal hours = seconds.divide(BigDecimal.valueOf(3600), 6, RoundingMode.HALF_UP);
         // 单日工时上限 24 小时，防止跨夜未签退刷高工时
-        hours = Math.min(hours, 24.0);
-        return BigDecimal.valueOf(hours).setScale(2, RoundingMode.HALF_UP);
+        if (hours.compareTo(new BigDecimal("24")) > 0) {
+            hours = new BigDecimal("24");
+        }
+        return hours.setScale(2, RoundingMode.HALF_UP);
     }
 
     private List<AttendanceVO> toVOList(List<WorkAttendance> attendances) {

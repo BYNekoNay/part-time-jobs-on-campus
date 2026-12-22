@@ -15,6 +15,12 @@ public class JobQueryRequest {
 
     private Long employerId;
 
+    private java.math.BigDecimal minSalary;
+
+    private java.math.BigDecimal maxSalary;
+
+    private String workLocation;
+
     private String sortBy;
 
     private String sortDir;

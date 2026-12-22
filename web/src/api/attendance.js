@@ -9,3 +9,5 @@ export const getAttendances = (params) => request.get('/attendances', { params }
 export const getTodayAttendance = () => request.get('/attendances/today')
 
 export const correctAttendance = (id, data) => request.post(`/attendances/${id}/correct`, data)
+export const manualAttendance = (data) => request.post('/attendances/manual', data)
+

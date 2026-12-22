@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -64,6 +65,9 @@ public class LeaveServiceImpl implements LeaveService {
         if (!request.getEndTime().isAfter(request.getStartTime())) {
             throw new BizException(ResultCode.BAD_REQUEST, "请假结束时间必须晚于开始时间");
         }
+        if (request.getStartTime().isBefore(LocalDateTime.now())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请假开始时间不能早于当前时间");
+        }
         if (java.time.temporal.ChronoUnit.DAYS.between(request.getStartTime().toLocalDate(),
                 request.getEndTime().toLocalDate()) > 366) {
             throw new BizException(ResultCode.BAD_REQUEST, "请假天数超过上限");
@@ -111,7 +115,7 @@ public class LeaveServiceImpl implements LeaveService {
         }
         wrapper.eq(org.springframework.util.StringUtils.hasText(status), WorkLeaveRequest::getStatus, status)
                 .orderByDesc(WorkLeaveRequest::getId);
-        Page<WorkLeaveRequest> paged = leaveMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkLeaveRequest> paged = leaveMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<LeaveVO> records = toVOList(paged.getRecords());
         Page<LeaveVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -134,6 +138,9 @@ public class LeaveServiceImpl implements LeaveService {
             throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核的请假可被处理");
         }
         boolean approved = Boolean.TRUE.equals(request.getApproved());
+        if (approved) {
+            ensureLeaveApprovable(leave);
+        }
         int rows = leaveMapper.update(null, new LambdaUpdateWrapper<WorkLeaveRequest>()
                 .eq(WorkLeaveRequest::getId, leave.getId())
                 .eq(WorkLeaveRequest::getStatus, "PENDING_REVIEW")
@@ -149,6 +156,27 @@ public class LeaveServiceImpl implements LeaveService {
                 approved ? "你的请假申请已批准。" : "你的请假申请被驳回。", leave.getId());
     }
 
+    private void ensureLeaveApprovable(WorkLeaveRequest leave) {
+        LocalDate start = leave.getStartTime().toLocalDate();
+        LocalDate end = leave.getEndTime().toLocalDate();
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            Long checkedIn = attendanceMapper.selectCount(Wrappers.<WorkAttendance>lambdaQuery()
+                    .eq(WorkAttendance::getEmploymentId, leave.getEmploymentId())
+                    .eq(WorkAttendance::getWorkDate, d)
+                    .isNotNull(WorkAttendance::getCheckInTime));
+            if (checkedIn != null && checkedIn > 0) {
+                throw new BizException(ResultCode.ILLEGAL_STATE, "请假日 " + d + " 已有签到记录，无法批准，请先修正考勤或驳回申请");
+            }
+            Long confirmed = workhourMapper.selectCount(Wrappers.<WorkWorkhour>lambdaQuery()
+                    .eq(WorkWorkhour::getEmploymentId, leave.getEmploymentId())
+                    .eq(WorkWorkhour::getStatPeriod, "DAY")
+                    .eq(WorkWorkhour::getPeriodStart, d)
+                    .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED"));
+            if (confirmed != null && confirmed > 0) {
+                throw new BizException(ResultCode.ILLEGAL_STATE, "请假日 " + d + " 的工时已确认，无法批准");
+            }
+        }
+    }
     private void markLeaveDays(WorkLeaveRequest leave) {
         LocalDate start = leave.getStartTime().toLocalDate();
         LocalDate end = leave.getEndTime().toLocalDate();

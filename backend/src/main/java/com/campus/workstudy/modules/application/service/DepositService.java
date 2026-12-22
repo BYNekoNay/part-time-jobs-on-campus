@@ -37,7 +37,7 @@ public interface DepositService {
     void adjust(Long adminUserId, Long employerId, String recordType, BigDecimal amount, String relateBiz, String remark);
 
     /** 管理员为单位充值保证金 */
-    void recharge(Long adminUserId, Long employerId, BigDecimal amount, String remark);
+    void recharge(Long adminUserId, Long employerId, BigDecimal amount, String relateBiz, String remark);
 
     List<DepositConfig> listConfigs();
 

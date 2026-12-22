@@ -29,7 +29,8 @@
       </el-table-column>
       <el-table-column label="应发" width="100">
         <template #default="{ row }">
-          <span v-if="row.workHours != null && row.unitPrice != null">¥{{ fmt(Number(row.workHours) * Number(row.unitPrice)) }}</span>
+          <span v-if="row.estimatedAmount != null">¥{{ fmt(row.estimatedAmount) }}</span>
+          <span v-else-if="row.workHours != null && row.unitPrice != null">¥{{ fmt(Number(row.workHours) * Number(row.unitPrice)) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="状态" width="100">

@@ -58,7 +58,7 @@
           </el-menu-item>
           <el-menu-item index="/messages">
             <el-icon><Message /></el-icon>
-            <span>消息中心</span>
+            <span>消息中心</span><el-badge v-if="unread > 0" :value="unread > 99 ? '99+' : unread" :max="99" class="menu-badge" />
           </el-menu-item>
         </template>
         <template v-else-if="userType === 'EMPLOYER'">
@@ -112,7 +112,7 @@
           </el-menu-item>
           <el-menu-item index="/messages">
             <el-icon><Message /></el-icon>
-            <span>消息中心</span>
+            <span>消息中心</span><el-badge v-if="unread > 0" :value="unread > 99 ? '99+' : unread" :max="99" class="menu-badge" />
           </el-menu-item>
         </template>
         <template v-else-if="userType === 'ADMIN'">
@@ -156,6 +156,14 @@
             <el-icon><Bell /></el-icon>
             <span>公告管理</span>
           </el-menu-item>
+          <el-menu-item index="/admin-students">
+            <el-icon><User /></el-icon>
+            <span>学生管理</span>
+          </el-menu-item>
+          <el-menu-item index="/admin-blacklist">
+            <el-icon><Warning /></el-icon>
+            <span>黑名单管理</span>
+          </el-menu-item>
         </template>
       </el-menu>
       <div class="aside-foot">香芋 · 奶甜 v1.2</div>
@@ -189,15 +197,38 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { logout as logoutApi } from '@/api/auth'
+import { getUnreadCount } from '@/api/notice'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const unread = ref(0)
+let unreadTimer = null
+
+async function loadUnread() {
+  try {
+    const res = await getUnreadCount()
+    unread.value = Number(res.data || 0) || 0
+  } catch (e) {
+    /* 忽略角标请求失败 */
+  }
+}
+
+onMounted(() => {
+  loadUnread()
+  unreadTimer = setInterval(loadUnread, 60000)
+  window.addEventListener('messages-updated', loadUnread)
+})
+
+onBeforeUnmount(() => {
+  if (unreadTimer) clearInterval(unreadTimer)
+  window.removeEventListener('messages-updated', loadUnread)
+})
 
 const userType = computed(() => userStore.userType)
 const nickname = computed(() => userStore.nickname || '未命名')
@@ -220,6 +251,9 @@ const handleCommand = async (command) => {
   }
 }
 </script>
+<style scoped>
+.menu-badge { margin-left: 8px; }
+</style>
 
 <style scoped>
 .layout {

@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.notice.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.exception.BizException;
@@ -11,6 +12,8 @@ import com.campus.workstudy.modules.notice.dto.NoticeUpdateRequest;
 import com.campus.workstudy.modules.notice.entity.Notice;
 import com.campus.workstudy.modules.notice.mapper.NoticeMapper;
 import com.campus.workstudy.modules.notice.service.NoticeService;
+import com.campus.workstudy.modules.notice.service.MessageService;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campus.workstudy.modules.notice.vo.NoticeVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,7 @@ public class NoticeServiceImpl implements NoticeService {
 
     private final NoticeMapper noticeMapper;
     private final UserMapper userMapper;
+    private final MessageService messageService;
 
     @Override
     public Page<NoticeVO> page(String userType, Long page, Long size) {
@@ -42,7 +46,7 @@ public class NoticeServiceImpl implements NoticeService {
                         .or(eq -> eq.eq(Notice::getTargetType, userType)))
                 .orderByDesc(Notice::getPublishTime)
                 .orderByDesc(Notice::getId);
-        Page<Notice> paged = noticeMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Notice> paged = noticeMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<NoticeVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(toVOList(paged.getRecords()));
         return voPage;
@@ -54,7 +58,7 @@ public class NoticeServiceImpl implements NoticeService {
                 .eq(StringUtils.hasText(status), Notice::getStatus, status)
                 .orderByDesc(Notice::getCreateTime)
                 .orderByDesc(Notice::getId);
-        Page<Notice> paged = noticeMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Notice> paged = noticeMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<NoticeVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(toVOList(paged.getRecords()));
         return voPage;
@@ -77,6 +81,10 @@ public class NoticeServiceImpl implements NoticeService {
             notice.setPublishTime(LocalDateTime.now());
         }
         noticeMapper.insert(notice);
+        if (STATUS_PUBLISHED.equals(status)) {
+            messageService.notifyRoles(notice.getTargetType(), "NOTICE", "新公告：" + notice.getTitle(),
+                    notice.getContent(), notice.getId());
+        }
         return notice.getId();
     }
 
@@ -92,19 +100,25 @@ public class NoticeServiceImpl implements NoticeService {
         if (!STATUS_DRAFT.equals(status) && !STATUS_PUBLISHED.equals(status) && !STATUS_OFFLINE.equals(status)) {
             throw new BizException(ResultCode.BAD_REQUEST, "状态仅支持 DRAFT/PUBLISHED/OFFLINE");
         }
-        Notice update = new Notice();
-        update.setId(noticeId);
-        update.setTitle(request.getTitle());
-        update.setContent(request.getContent());
-        update.setTargetType(request.getTargetType());
-        update.setStatus(status);
-        if (STATUS_PUBLISHED.equals(status) && notice.getPublishTime() == null) {
-            update.setPublishTime(LocalDateTime.now());
+        LocalDateTime publishTime;
+        if (STATUS_PUBLISHED.equals(status)) {
+            publishTime = STATUS_PUBLISHED.equals(notice.getStatus()) && notice.getPublishTime() != null
+                    ? notice.getPublishTime() : LocalDateTime.now();
+        } else {
+            publishTime = null;
         }
-        if (STATUS_OFFLINE.equals(status)) {
-            update.setPublishTime(null);
+        noticeMapper.update(null, new LambdaUpdateWrapper<Notice>()
+                .eq(Notice::getId, noticeId)
+                .set(Notice::getTitle, request.getTitle())
+                .set(Notice::getContent, request.getContent())
+                .set(Notice::getTargetType, request.getTargetType())
+                .set(Notice::getStatus, status)
+                .set(Notice::getPublishTime, publishTime));
+        boolean becamePublished = STATUS_PUBLISHED.equals(status) && !STATUS_PUBLISHED.equals(notice.getStatus());
+        if (becamePublished) {
+            messageService.notifyRoles(request.getTargetType(), "NOTICE", "新公告：" + request.getTitle(),
+                    request.getContent(), noticeId);
         }
-        noticeMapper.updateById(update);
     }
 
     private void validateTarget(String targetType) {

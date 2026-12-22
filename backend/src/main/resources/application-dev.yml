@@ -19,4 +19,5 @@ jwt:
 
 mybatis-plus:
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 禁止 StdOutImpl，避免 SQL 参数与敏感字段输出到控制台
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl

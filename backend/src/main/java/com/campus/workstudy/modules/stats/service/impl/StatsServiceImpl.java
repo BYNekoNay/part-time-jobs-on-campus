@@ -75,11 +75,15 @@ public class StatsServiceImpl implements StatsService {
         vo.setJobPendingReview(jobTotalOfStatus("PENDING_REVIEW"));
 
         vo.setApplicationTotal(applicationMapper.selectCount(lambdaQuery(Application.class)));
-        vo.setApplicationActive(applicationTotalOfStatus("ACTIVE"));
+        vo.setApplicationActive(applicationMapper.selectCount(lambdaQuery(Application.class)
+                .in(Application::getStatus, List.of("PENDING_REVIEW", "AWAIT_STUDENT_CONFIRM", "ACTIVE", "APPEALING"))));
         employmentStatsBoth(vo);
 
-        vo.setAttendanceTotal(attendanceMapper.selectCount(lambdaQuery(WorkAttendance.class)));
+        vo.setAttendanceTotal(attendanceMapper.selectCount(lambdaQuery(WorkAttendance.class)
+                .isNotNull(WorkAttendance::getCheckInTime)
+                .ne(WorkAttendance::getStatus, "LEAVE_APPROVED")));
         vo.setWorkhourConfirmedDays(workhourConfirmed());
+        vo.setWorkhourConfirmedHours(workhourConfirmedHours());
 
         vo.setSalaryTotal(salaryMapper.selectCount(lambdaQuery(WorkSalarySettlement.class)));
         vo.setSalaryPaid(salaryTotalOfStatus("PAID"));
@@ -89,8 +93,24 @@ public class StatsServiceImpl implements StatsService {
                 Wrappers.lambdaQuery(DepositRecord.class)
                         .eq(DepositRecord::getRecordType, "PAID"));
         vo.setDepositPaidRecords(deposits.size());
-        vo.setDepositTotalAmount(deposits.stream().map(DepositRecord::getAmount)
-                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+        // 保证金总额取每个单位最新账户余额（可用+冻结），退还/扣减后同步变化
+        List<DepositRecord> allRecords = depositRecordMapper.selectList(Wrappers.lambdaQuery(DepositRecord.class)
+                .orderByAsc(DepositRecord::getId));
+        Map<Long, DepositRecord> latestByEmployer = new LinkedHashMap<>();
+        for (DepositRecord record : allRecords) {
+            latestByEmployer.put(record.getEmployerId(), record);
+        }
+        BigDecimal totalAvailable = BigDecimal.ZERO;
+        BigDecimal totalFrozen = BigDecimal.ZERO;
+        for (DepositRecord latest : latestByEmployer.values()) {
+            BigDecimal av = latest.getAvailableBalance() != null ? latest.getAvailableBalance()
+                    : (latest.getBalance() == null ? BigDecimal.ZERO : latest.getBalance());
+            BigDecimal fr = latest.getFrozenBalance() == null ? BigDecimal.ZERO : latest.getFrozenBalance();
+            totalAvailable = totalAvailable.add(av);
+            totalFrozen = totalFrozen.add(fr);
+        }
+        vo.setDepositTotalAmount(totalAvailable.add(totalFrozen));
+        vo.setDepositFrozenAmount(totalFrozen);
 
         vo.setDisputePending(disputeTotalOfStatus("PENDING"));
         vo.setDisputeProcessing(disputeTotalOfStatus("PROCESSING"));
@@ -133,6 +153,7 @@ public class StatsServiceImpl implements StatsService {
         vo.setSalaryPaid(salaryPaid);
         vo.setSalaryPaidAmount(paidAmountOfEmployer(employerId));
         vo.setDepositBalance(depositService.balanceOf(employerId));
+        vo.setDepositFrozenBalance(depositService.frozenOf(employerId));
 
         // 与该单位相关的纠纷 = 本单位发起的 或 关联本单位的雇佣
         List<Long> empIds = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
@@ -161,9 +182,17 @@ public class StatsServiceImpl implements StatsService {
     }
 
     @Override
-    public List<JobDistributionVO> jobDistribution() {
-        List<JobPosition> jobs = jobPositionMapper.selectList(
-                Wrappers.<JobPosition>lambdaQuery().eq(JobPosition::getStatus, "PUBLISHED"));
+    public List<JobDistributionVO> jobDistribution(Long userId, String userType) {
+        var jobQuery = Wrappers.<JobPosition>lambdaQuery().eq(JobPosition::getStatus, "PUBLISHED");
+        if (!"ADMIN".equals(userType)) {
+            EmployerProfile profile = employerProfileMapper.selectOne(
+                    Wrappers.<EmployerProfile>lambdaQuery().eq(EmployerProfile::getUserId, userId).last("LIMIT 1"));
+            if (profile == null) {
+                throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
+            }
+            jobQuery.eq(JobPosition::getEmployerId, profile.getId());
+        }
+        List<JobPosition> jobs = jobPositionMapper.selectList(jobQuery);
         if (jobs.isEmpty()) {
             return List.of();
         }
@@ -185,17 +214,24 @@ public class StatsServiceImpl implements StatsService {
     }
 
     @Override
-    public List<SalaryTrendVO> salaryTrend(int weeks) {
+    public List<SalaryTrendVO> salaryTrend(Long userId, String userType, int weeks) {
         if (weeks <= 0 || weeks > 52) {
             weeks = 8;
         }
         LocalDate today = LocalDate.now();
         LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        List<WorkSalarySettlement> paid = salaryMapper.selectList(
-                Wrappers.<WorkSalarySettlement>lambdaQuery()
-                        .eq(WorkSalarySettlement::getStatus, "PAID")
-                        .ge(WorkSalarySettlement::getPayTime,
-                                weekStart.minusWeeks(weeks - 1L).atStartOfDay()));
+        var salaryQuery = Wrappers.<WorkSalarySettlement>lambdaQuery()
+                .eq(WorkSalarySettlement::getStatus, "PAID");
+        if (!"ADMIN".equals(userType)) {
+            EmployerProfile profile = employerProfileMapper.selectOne(
+                    Wrappers.<EmployerProfile>lambdaQuery().eq(EmployerProfile::getUserId, userId).last("LIMIT 1"));
+            if (profile == null) {
+                throw new BizException(ResultCode.NOT_FOUND, "单位档案不存在");
+            }
+            salaryQuery.eq(WorkSalarySettlement::getEmployerId, profile.getId());
+        }
+        List<WorkSalarySettlement> paid = salaryMapper.selectList(salaryQuery);
+        LocalDate windowStart = weekStart.minusWeeks(weeks - 1L);
         Map<String, BigDecimal> byWeek = new LinkedHashMap<>();
         for (int i = weeks - 1; i >= 0; i--) {
             LocalDate ws = weekStart.minusWeeks(i);
@@ -203,11 +239,21 @@ public class StatsServiceImpl implements StatsService {
             byWeek.put(label, BigDecimal.ZERO);
         }
         for (WorkSalarySettlement st : paid) {
-            LocalDate paidDate = st.getPayTime() == null ? today : st.getPayTime().toLocalDate();
+            java.time.LocalDateTime paidTime = st.getPayTime() != null ? st.getPayTime()
+                    : (st.getUpdateTime() != null ? st.getUpdateTime() : st.getCreateTime());
+            if (paidTime == null) {
+                continue;
+            }
+            LocalDate paidDate = paidTime.toLocalDate();
+            if (paidDate.isBefore(windowStart) || paidDate.isAfter(today)) {
+                continue;
+            }
             String label = paidDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                     .format(DateTimeFormatter.ofPattern("MM-dd"));
+            BigDecimal amount = st.getPaidAmount() != null ? st.getPaidAmount()
+                    : (st.getNetAmount() == null ? BigDecimal.ZERO : st.getNetAmount());
             if (byWeek.containsKey(label)) {
-                byWeek.computeIfPresent(label, (k, v) -> v.add(st.getNetAmount() == null ? BigDecimal.ZERO : st.getNetAmount()));
+                byWeek.computeIfPresent(label, (k, v) -> v.add(amount));
             }
         }
         return byWeek.entrySet().stream().map(e -> {
@@ -248,6 +294,14 @@ public class StatsServiceImpl implements StatsService {
                 .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED"));
     }
 
+    private BigDecimal workhourConfirmedHours() {
+        return workhourMapper.selectList(Wrappers.<WorkWorkhour>lambdaQuery()
+                        .eq(WorkWorkhour::getStatPeriod, "DAY")
+                        .eq(WorkWorkhour::getConfirmStatus, "CONFIRMED"))
+                .stream().map(WorkWorkhour::getWorkHours).filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     private long workhourConfirmedOfEmployer(Long employerId) {
         List<Long> empIds = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
                         .eq(Employment::getEmployerId, employerId))
@@ -269,16 +323,18 @@ public class StatsServiceImpl implements StatsService {
     private BigDecimal amountOfPaidSalary() {
         return salaryMapper.selectList(Wrappers.<WorkSalarySettlement>lambdaQuery()
                         .eq(WorkSalarySettlement::getStatus, "PAID"))
-                .stream().map(WorkSalarySettlement::getNetAmount)
-                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+                .stream().map(st -> st.getPaidAmount() != null ? st.getPaidAmount()
+                        : (st.getNetAmount() == null ? BigDecimal.ZERO : st.getNetAmount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private BigDecimal paidAmountOfEmployer(Long employerId) {
         return salaryMapper.selectList(Wrappers.<WorkSalarySettlement>lambdaQuery()
                         .eq(WorkSalarySettlement::getEmployerId, employerId)
                         .eq(WorkSalarySettlement::getStatus, "PAID"))
-                .stream().map(WorkSalarySettlement::getNetAmount)
-                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+                .stream().map(st -> st.getPaidAmount() != null ? st.getPaidAmount()
+                        : (st.getNetAmount() == null ? BigDecimal.ZERO : st.getNetAmount()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private long disputeTotalOfStatus(String status) {

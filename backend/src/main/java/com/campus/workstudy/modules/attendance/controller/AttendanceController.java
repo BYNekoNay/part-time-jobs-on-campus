@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.context.UserContext;
 import com.campus.workstudy.common.result.Result;
 import com.campus.workstudy.modules.attendance.dto.AttendanceCorrectRequest;
+import com.campus.workstudy.modules.attendance.dto.AttendanceManualRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckInRequest;
 import com.campus.workstudy.modules.attendance.dto.CheckOutRequest;
 import com.campus.workstudy.modules.attendance.service.AttendanceService;
@@ -66,6 +67,13 @@ public class AttendanceController {
     @GetMapping("/today")
     public Result<List<TodayAttendanceVO>> today() {
         return Result.ok(attendanceService.today(UserContext.userId()));
+    }
+
+    @Operation(summary = "单位补录考勤")
+    @RequireRole({"EMPLOYER"})
+    @PostMapping("/manual")
+    public Result<Long> manual(@Valid @RequestBody AttendanceManualRequest request) {
+        return Result.ok(attendanceService.manual(UserContext.userId(), request));
     }
 
     @Operation(summary = "单位修正异常考勤")

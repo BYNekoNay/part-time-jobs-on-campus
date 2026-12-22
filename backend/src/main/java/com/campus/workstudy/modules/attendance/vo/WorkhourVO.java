@@ -16,6 +16,9 @@ public class WorkhourVO {
     private Long studentId;
     private String studentName;
     private BigDecimal unitPrice;
+    private String settlementType;
+    /** 后端按结算方式计算的预计金额（HOURLY=工时*单价，PER_SHIFT=有效出勤天数*单价） */
+    private BigDecimal estimatedAmount;
     private String statPeriod;
     private LocalDate periodStart;
     private LocalDate periodEnd;

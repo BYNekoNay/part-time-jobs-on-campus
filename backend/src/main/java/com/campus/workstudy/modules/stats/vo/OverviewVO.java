@@ -21,6 +21,7 @@ public class OverviewVO {
     // 考勤与工时
     private long attendanceTotal;
     private long workhourConfirmedDays;
+    private BigDecimal workhourConfirmedHours;
 
     // 工资
     private long salaryTotal;
@@ -30,6 +31,7 @@ public class OverviewVO {
     // 保证金
     private long depositPaidRecords;
     private BigDecimal depositTotalAmount;
+    private BigDecimal depositFrozenAmount;
 
     // 纠纷与信誉
     private long disputePending;

@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.application.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -21,6 +22,8 @@ import com.campus.workstudy.modules.application.service.ApplicationService;
 import com.campus.workstudy.modules.application.vo.AppealVO;
 import com.campus.workstudy.modules.application.vo.ApplicationVO;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
+import com.campus.workstudy.modules.reputation.entity.WorkBlacklist;
+import com.campus.workstudy.modules.reputation.mapper.WorkBlacklistMapper;
 import com.campus.workstudy.modules.auth.entity.StudentProfile;
 import com.campus.workstudy.modules.auth.mapper.EmployerProfileMapper;
 import com.campus.workstudy.modules.auth.mapper.StudentProfileMapper;
@@ -64,6 +67,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final StudentProfileMapper studentProfileMapper;
     private final EmployerProfileMapper employerProfileMapper;
     private final MessageService messageService;
+    private final WorkBlacklistMapper blacklistMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,6 +79,19 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         if (!STATUS_PUBLISHED.equals(job.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "岗位未在招聘中");
+        }
+        StudentProfile student = studentProfileMapper.selectById(studentId);
+        if (student != null && student.getReputationScore() != null
+                && student.getReputationScore().compareTo(new java.math.BigDecimal("60")) < 0) {
+            throw new BizException(ResultCode.FORBIDDEN, "信誉分低于 60 分，暂限制报名", 403);
+        }
+        Long black = blacklistMapper.selectCount(Wrappers.<WorkBlacklist>lambdaQuery()
+                .eq(WorkBlacklist::getTargetType, "STUDENT")
+                .eq(WorkBlacklist::getTargetId, studentId)
+                .eq(WorkBlacklist::getStatus, "ACTIVE")
+                .and(w -> w.isNull(WorkBlacklist::getReleaseTime).or().gt(WorkBlacklist::getReleaseTime, java.time.LocalDateTime.now())));
+        if (black != null && black > 0) {
+            throw new BizException(ResultCode.FORBIDDEN, "账号已被列入黑名单，暂限制报名", 403);
         }
         if (job.getHiredCount() != null && job.getRecruitCount() != null
                 && job.getHiredCount() >= job.getRecruitCount()) {
@@ -120,7 +137,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .eq(jobId != null, Application::getJobId, jobId)
                 .orderByDesc(Application::getId);
 
-        Page<Application> paged = applicationMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Application> paged = applicationMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<ApplicationVO> records = toVOList(paged.getRecords());
         Page<ApplicationVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -163,8 +180,12 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int batchReview(Long userId, ApplicationBatchReviewRequest request) {
+        if (request.getApplicationIds().size() > 100) {
+            throw new BizException(ResultCode.BAD_REQUEST, "单次批量审核最多 100 条");
+        }
+        List<Long> ids = request.getApplicationIds().stream().distinct().toList();
         int count = 0;
-        for (Long applicationId : request.getApplicationIds()) {
+        for (Long applicationId : ids) {
             doReview(userId, applicationId, request.getApproved(), request.getRejectReason());
             count++;
         }
@@ -181,6 +202,10 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         if (!STATUS_AWAIT_CONFIRM.equals(application.getStatus())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "当前状态无需确认录用");
+        }
+        JobPosition confirmJob = jobPositionMapper.selectById(application.getJobId());
+        if (confirmJob == null || !STATUS_PUBLISHED.equals(confirmJob.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位已下架，无法确认录用");
         }
         if (application.getConfirmDeadline() != null && application.getConfirmDeadline().isBefore(LocalDateTime.now())) {
             expireOne(application);
@@ -271,6 +296,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         appeal.setStatus(APPEAL_OPEN);
         appeal.setDeadline(LocalDateTime.now().plusDays(APPEAL_VALID_DAYS));
         appealMapper.insert(appeal);
+        messageService.notifyAdmins("APPLICATION_APPEAL", "新的报名申诉待审核",
+                "学生对单位拒绝报名发起了申诉，请及时复核。", appeal.getId());
         return appeal.getId();
     }
 
@@ -284,7 +311,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         wrapper.eq(StringUtils.hasText(status), ApplicationAppeal::getStatus, status)
                 .orderByDesc(ApplicationAppeal::getId);
-        Page<ApplicationAppeal> paged = appealMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<ApplicationAppeal> paged = appealMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<AppealVO> records = toAppealVOList(paged.getRecords());
         Page<AppealVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -324,6 +351,11 @@ public class ApplicationServiceImpl implements ApplicationService {
             if (approved) {
                 messageService.notifyStudent(application.getStudentId(), "APPLICATION_APPEAL",
                         "申诉通过", "你的申诉已通过，《" + jobName + "》报名恢复待审核状态。", appeal.getId());
+                JobPosition appealJob = jobPositionMapper.selectById(application.getJobId());
+                if (appealJob != null) {
+                    messageService.notifyEmployer(appealJob.getEmployerId(), "APPLICATION_APPEAL",
+                            "学生申诉已通过，请重新审核", "《" + jobName + "》的报名申诉已通过，报名已恢复待审核，请重新处理。", application.getId());
+                }
             } else {
                 String remark = StringUtils.hasText(request.getAdminRemark()) ? request.getAdminRemark() : "管理员已复核";
                 messageService.notifyStudent(application.getStudentId(), "APPLICATION_APPEAL",
@@ -370,6 +402,9 @@ public class ApplicationServiceImpl implements ApplicationService {
         Application update = new Application();
         update.setId(applicationId);
         if (Boolean.TRUE.equals(approved)) {
+            if (!STATUS_PUBLISHED.equals(job.getStatus())) {
+                throw new BizException(ResultCode.ILLEGAL_STATE, "岗位已下架，无法通过报名审核");
+            }
             if (application.getJobId() != null && !tryOccupySlot(application.getJobId())) {
                 throw new BizException(ResultCode.DATA_CONFLICT, "岗位名额已满");
             }

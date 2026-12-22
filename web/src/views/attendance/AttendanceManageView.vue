@@ -8,6 +8,7 @@
             <el-option v-for="(v, k) in ATTENDANCE_STATUS" :key="k" :label="v.label" :value="k" />
           </el-select>
           <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始" end-placeholder="结束" class="date" @change="reload" />
+          <el-button type="primary" @click="openManual">补录考勤</el-button>
         </div>
       </div>
     </template>
@@ -44,6 +45,34 @@
       <el-pagination background layout="total, prev, pager, next" :total="total" :current-page="pagination.current" :page-size="pagination.size" @current-change="onPage" />
     </div>
 
+    <el-dialog v-model="manualVisible" title="补录考勤" width="480px" append-to-body>
+      <el-form label-width="90px">
+        <el-form-item label="雇佣记录" required>
+          <el-select v-model="manualForm.employmentId" filterable style="width: 100%" placeholder="选择学生岗位">
+            <el-option v-for="e in employments" :key="e.id" :label="e.jobName + ' - ' + (e.studentName || '')" :value="e.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="签到时间" required>
+          <el-date-picker v-model="manualForm.checkInTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="签退时间">
+          <el-date-picker v-model="manualForm.checkOutTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="manualForm.status" clearable placeholder="自动判定（迟到/早退）" style="width: 100%">
+            <el-option v-for="(v, k) in ATTENDANCE_STATUS" :key="k" :label="v.label" :value="k" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="单位说明">
+          <el-input v-model="manualForm.unitRemark" type="textarea" :rows="2" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="manualVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="doManual">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="correctVisible" title="修正考勤" width="440px" append-to-body>
       <el-form label-width="80px">
         <el-form-item label="学生">{{ target?.studentName }} · {{ target?.workDate }}</el-form-item>
@@ -67,7 +96,8 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getAttendances, correctAttendance } from '@/api/attendance'
+import { getAttendances, correctAttendance, manualAttendance } from '@/api/attendance'
+import { getEmployments } from '@/api/employment'
 import { attStatus, ATTENDANCE_STATUS } from '@/utils/constants'
 
 const list = ref([])
@@ -80,6 +110,31 @@ const correctVisible = ref(false)
 const target = ref(null)
 const submitting = ref(false)
 const form = reactive({ status: 'NORMAL', unitRemark: '' })
+const manualVisible = ref(false)
+const employments = ref([])
+const manualForm = reactive({ employmentId: null, checkInTime: '', checkOutTime: '', status: '', unitRemark: '' })
+
+async function openManual() {
+  Object.assign(manualForm, { employmentId: null, checkInTime: '', checkOutTime: '', status: '', unitRemark: '' })
+  if (!employments.value.length) {
+    const res = await getEmployments({ page: 1, size: 100 })
+    employments.value = res.data.records || []
+  }
+  manualVisible.value = true
+}
+
+async function doManual() {
+  if (!manualForm.employmentId || !manualForm.checkInTime) return ElMessage.warning('请选择雇佣记录并填写签到时间')
+  submitting.value = true
+  try {
+    await manualAttendance({ ...manualForm, checkOutTime: manualForm.checkOutTime || null, status: manualForm.status || null })
+    ElMessage.success('已补录')
+    manualVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
 
 const fmtHours = (v) => (v == null ? '0.00' : Number(v).toFixed(2))
 const dt = (s) => (s ? String(s).replace('T', ' ').slice(0, 19) : '-')

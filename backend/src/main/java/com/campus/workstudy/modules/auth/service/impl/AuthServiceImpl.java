@@ -101,14 +101,33 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public TokenResponse login(LoginRequest request) {
+        String username = request.getUsername() == null ? "" : request.getUsername().trim();
+        String lockKey = "login:lock:" + username;
+        String failKey = "login:fail:" + username;
+        if (Boolean.TRUE.equals(redisTemplate.hasKey(lockKey))) {
+            throw new BizException(ResultCode.BIZ_ERROR, "登录失败次数过多，请15分钟后再试", 429);
+        }
         User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .eq(User::getUsername, request.getUsername()));
+                .eq(User::getUsername, username));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new BizException(ResultCode.BAD_CREDENTIALS);
+            Long fails = redisTemplate.opsForValue().increment(failKey);
+            if (fails == null) {
+                fails = 1L;
+            }
+            if (fails == 1L) {
+                redisTemplate.expire(failKey, Duration.ofMinutes(15));
+            }
+            if (fails >= 5L) {
+                redisTemplate.opsForValue().set(lockKey, "1", Duration.ofMinutes(15));
+                redisTemplate.delete(failKey);
+                throw new BizException(ResultCode.BIZ_ERROR, "登录失败次数过多，请15分钟后再试", 429);
+            }
+            throw new BizException(ResultCode.BAD_CREDENTIALS, "账号或密码错误，还可尝试 " + (5 - fails) + " 次");
         }
         if (!STATUS_ACTIVE.equals(user.getStatus())) {
             throw new BizException(ResultCode.ACCOUNT_FROZEN);
         }
+        redisTemplate.delete(failKey);
         return issueTokens(user);
     }
 

@@ -16,6 +16,7 @@ public class EmployerStatsVO {
     private long salaryPaid;
     private BigDecimal salaryPaidAmount;
     private BigDecimal depositBalance;
+    private BigDecimal depositFrozenBalance;
     private long disputeTotal;
     private long disputeResolved;
 }

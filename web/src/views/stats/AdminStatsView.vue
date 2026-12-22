@@ -52,7 +52,9 @@
           <div class="ptitle">单位保证金</div>
           <el-row :gutter="12">
             <el-col :span="12"><mini label="缴纳记录" :value="s.depositPaidRecords" /></el-col>
-            <el-col :span="12"><mini label="缴纳总额(¥)" :value="fmtMoney(s.depositTotalAmount)" /></el-col>
+            <el-col :span="12"><mini label="保证金余额合计(¥)" :value="fmtMoney(s.depositTotalAmount)" /></el-col>
+          <el-col :span="12"><mini label="冻结保证金(¥)" :value="fmtMoney(s.depositFrozenAmount)" /></el-col>
+          <el-col :span="12"><mini label="已确认工时(h)" :value="fmtNum(s.workhourConfirmedHours)" /></el-col>
           </el-row>
         </el-card>
       </el-col>
@@ -193,6 +195,7 @@ const cards = computed(() => [
   { key: 'disputePending', label: '待受理纠纷', value: s.value.disputePending }
 ])
 
+function fmtNum(v) { return v == null ? '0.00' : Number(v).toFixed(2) }
 function fmtMoney(v) {
   if (v === null || v === undefined) return '0.00'
   return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

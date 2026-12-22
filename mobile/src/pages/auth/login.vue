@@ -92,7 +92,7 @@
 import { reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { http } from '@/utils/request'
-import { setTokens, setUserInfo, isLogin, getUserInfo } from '@/utils/auth'
+import { setTokens, setUserInfo, isLogin, getUserInfo, clearAuth } from '@/utils/auth'
 
 const isRegister = ref(false)
 const loading = ref(false)
@@ -114,7 +114,12 @@ const regForm = reactive({
 
 onLoad(() => {
   if (isLogin()) {
-    redirectByType()
+    const t = (getUserInfo() || {}).userType
+    if (t === 'ADMIN' || !t) {
+      clearAuth()
+    } else {
+      redirectByType(t)
+    }
   }
 })
 
@@ -129,8 +134,8 @@ function redirectByType(userType) {
   } else if (t === 'EMPLOYER') {
     uni.reLaunch({ url: '/pages/employer/index' })
   } else {
+    clearAuth()
     uni.showToast({ title: '管理端请使用电脑访问', icon: 'none' })
-    uni.reLaunch({ url: '/pages/index/index' })
   }
 }
 

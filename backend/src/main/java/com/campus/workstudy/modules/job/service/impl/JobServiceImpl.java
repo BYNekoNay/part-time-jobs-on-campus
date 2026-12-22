@@ -1,10 +1,13 @@
 package com.campus.workstudy.modules.job.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.workstudy.common.context.UserContext;
 import com.campus.workstudy.common.exception.BizException;
 import com.campus.workstudy.common.result.ResultCode;
+import com.campus.workstudy.modules.application.entity.Application;
 import com.campus.workstudy.modules.application.mapper.ApplicationMapper;
 import com.campus.workstudy.modules.application.service.DepositService;
 import com.campus.workstudy.modules.auth.entity.EmployerProfile;
@@ -24,6 +27,8 @@ import com.campus.workstudy.modules.job.mapper.JobCategoryMapper;
 import com.campus.workstudy.modules.job.mapper.JobFavoriteMapper;
 import com.campus.workstudy.modules.job.mapper.JobPositionMapper;
 import com.campus.workstudy.modules.job.service.JobService;
+import com.campus.workstudy.modules.reputation.entity.WorkBlacklist;
+import com.campus.workstudy.modules.reputation.mapper.WorkBlacklistMapper;
 import com.campus.workstudy.modules.job.vo.JobFavoriteVO;
 import com.campus.workstudy.modules.job.vo.JobVO;
 import com.campus.workstudy.modules.notice.service.MessageService;
@@ -59,6 +64,7 @@ public class JobServiceImpl implements JobService {
     private final StudentProfileMapper studentProfileMapper;
     private final DepositService depositService;
     private final MessageService messageService;
+    private final WorkBlacklistMapper blacklistMapper;
 
     @Override
     public Page<JobVO> search(Long userId, String userType, JobQueryRequest request) {
@@ -71,10 +77,19 @@ public class JobServiceImpl implements JobService {
                 .and(StringUtils.hasText(request.getKeyword()), w -> w
                         .like(JobPosition::getJobName, request.getKeyword())
                         .or()
-                        .like(JobPosition::getWorkContent, request.getKeyword()))
+                        .like(JobPosition::getWorkContent, request.getKeyword())
+                        .or()
+                        .like(JobPosition::getSkillTags, request.getKeyword())
+                        .or()
+                        .like(JobPosition::getWorkLocation, request.getKeyword())
+                        .or()
+                        .like(JobPosition::getJobType, request.getKeyword()))
                 .eq(request.getCategoryId() != null, JobPosition::getCategoryId, request.getCategoryId())
                 .eq(StringUtils.hasText(request.getSettlementType()), JobPosition::getSettlementType, request.getSettlementType())
-                .eq(request.getEmployerId() != null, JobPosition::getEmployerId, request.getEmployerId());
+                .eq(request.getEmployerId() != null, JobPosition::getEmployerId, request.getEmployerId())
+                .like(StringUtils.hasText(request.getWorkLocation()), JobPosition::getWorkLocation, request.getWorkLocation())
+                .ge(request.getMinSalary() != null, JobPosition::getSalaryStandard, request.getMinSalary())
+                .le(request.getMaxSalary() != null, JobPosition::getSalaryStandard, request.getMaxSalary());
         if (admin || employerSelf) {
             if (StringUtils.hasText(request.getStatus())) {
                 wrapper.eq(JobPosition::getStatus, request.getStatus());
@@ -84,7 +99,7 @@ public class JobServiceImpl implements JobService {
         }
         applySort(wrapper, request.getSortBy(), request.getSortDir());
 
-        Page<JobPosition> page = jobPositionMapper.selectPage(new Page<>(request.getPage(), request.getSize()), wrapper);
+        Page<JobPosition> page = jobPositionMapper.selectPage(PageUtil.of(request.getPage(), request.getSize()), wrapper);
         return toJobVOPage(page, userId, userType);
     }
 
@@ -93,10 +108,18 @@ public class JobServiceImpl implements JobService {
         JobPosition job = requireJob(jobId);
         boolean admin = ROLE_ADMIN.equals(userType);
         boolean employerSelf = isEmployerSelf(userId, job.getEmployerId());
-        boolean visible = admin || employerSelf || STATUS_PUBLISHED.equals(job.getStatus())
-                || STATUS_OFFLINE.equals(job.getStatus());
+        boolean visible = admin || employerSelf || STATUS_PUBLISHED.equals(job.getStatus());
+        if (!visible && "STUDENT".equals(userType)) {
+            // 学生仅可查看已发布岗位，或自己曾报名/收藏过的历史岗位详情
+            Long studentId = resolveStudentId(userId);
+            Long applied = applicationMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Application>()
+                    .eq(Application::getJobId, jobId).eq(Application::getStudentId, studentId));
+            Long favored = jobFavoriteMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobFavorite>()
+                    .eq(JobFavorite::getJobId, jobId).eq(JobFavorite::getStudentId, studentId));
+            visible = applied > 0 || favored > 0;
+        }
         if (!visible) {
-            throw new BizException(ResultCode.FORBIDDEN, "岗位未发布", 403);
+            throw new BizException(ResultCode.FORBIDDEN, "岗位未发布或已下架", 403);
         }
         return toJobVO(job, userId, userType);
     }
@@ -110,6 +133,10 @@ public class JobServiceImpl implements JobService {
         if (employer == null || !"APPROVED".equals(employer.getStatus())) {
             throw new BizException(ResultCode.BIZ_ERROR, "单位档案未审核通过，无法发布岗位");
         }
+        ensureNotBlacklisted("EMPLOYER", employerId);
+        if (employer.getReputationScore() != null && employer.getReputationScore().compareTo(new java.math.BigDecimal("60")) < 0) {
+            throw new BizException(ResultCode.FORBIDDEN, "单位信誉分低于 60 分，暂限制发布岗位", 403);
+        }
         requireCategory(request.getCategoryId());
 
         JobPosition job = new JobPosition();
@@ -120,6 +147,7 @@ public class JobServiceImpl implements JobService {
 
         depositService.payForJob(employerId, userId, job);
         jobPositionMapper.updateById(job);
+        messageService.notifyAdmins("JOB", "新岗位待审核", "单位《" + employer.getUnitName() + "》提交了岗位《" + job.getJobName() + "》，请及时审核。", job.getId());
         return job.getId();
     }
 
@@ -150,7 +178,15 @@ public class JobServiceImpl implements JobService {
         }
         job.setStatus(STATUS_PENDING_REVIEW);
         job.setRejectReason(null);
-        jobPositionMapper.updateById(job);
+        if (job.getVersion() == null) {
+            job.setVersion(0);
+        }
+        int rows = jobPositionMapper.update(job, new LambdaUpdateWrapper<JobPosition>()
+                .eq(JobPosition::getId, jobId)
+                .in(JobPosition::getStatus, STATUS_PENDING_REVIEW, STATUS_REJECTED));
+        if (rows == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "岗位状态已变化，请刷新后重试");
+        }
     }
 
     @Override
@@ -163,21 +199,75 @@ public class JobServiceImpl implements JobService {
         int rows = jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
                 .eq(JobPosition::getId, jobId)
                 .eq(JobPosition::getStatus, STATUS_PUBLISHED)
-                .set(JobPosition::getStatus, STATUS_OFFLINE));
+                .set(JobPosition::getStatus, STATUS_OFFLINE)
+                .setSql("version = COALESCE(version, 0) + 1"));
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
         }
-        // 无在岗人员时下架退还该岗位保证金
+        // 处理在途报名：待审核/待学生确认/申诉中的报名取消，释放已预占名额并通知学生
+        List<Application> inFlight = applicationMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Application>()
+                .eq(Application::getJobId, jobId)
+                .in(Application::getStatus, List.of("PENDING_REVIEW", "AWAIT_STUDENT_CONFIRM", "APPEALING")));
+        for (Application app : inFlight) {
+            int cancelled = applicationMapper.update(null, new LambdaUpdateWrapper<Application>()
+                    .eq(Application::getId, app.getId())
+                    .eq(Application::getStatus, app.getStatus())
+                    .set(Application::getStatus, "CANCELLED"));
+            if (cancelled > 0) {
+                if ("AWAIT_STUDENT_CONFIRM".equals(app.getStatus())) {
+                    releaseSlot(jobId);
+                }
+                messageService.notifyStudent(app.getStudentId(), "JOB", "岗位已下架，报名已取消",
+                        "你报名的岗位《" + job.getJobName() + "》已下架，报名已取消，可重新选择其他岗位。", jobId);
+            }
+        }
+        // 通知收藏该岗位的学生
+        List<JobFavorite> favs = jobFavoriteMapper.selectList(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobFavorite>()
+                .eq(JobFavorite::getJobId, jobId));
+        for (JobFavorite fav : favs) {
+            messageService.notifyStudent(fav.getStudentId(), "JOB", "收藏岗位已下架",
+                    "你收藏的岗位《" + job.getJobName() + "》已下架。", jobId);
+        }
+        // 无在岗人员时下架退还该岗位保证金，仅条件清零金额不写回旧状态
         if ((job.getHiredCount() == null || job.getHiredCount() == 0)
                 && job.getDepositAmount() != null && job.getDepositAmount().signum() > 0) {
             depositService.adjust(userId, job.getEmployerId(), "REFUNDED", job.getDepositAmount(),
                     "JOB_OFFLINE_" + jobId, "岗位下架退还保证金：" + job.getJobName());
-            job.setDepositAmount(java.math.BigDecimal.ZERO);
-            jobPositionMapper.updateById(job);
+            jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
+                    .eq(JobPosition::getId, jobId)
+                    .eq(JobPosition::getStatus, STATUS_OFFLINE)
+                    .set(JobPosition::getDepositAmount, java.math.BigDecimal.ZERO));
         }
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long userId, Long jobId) {
+        JobPosition job = requireOwnedJob(userId, jobId);
+        if (!STATUS_PENDING_REVIEW.equals(job.getStatus()) && !STATUS_REJECTED.equals(job.getStatus())
+                && !STATUS_OFFLINE.equals(job.getStatus())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "仅待审核、已驳回或已下架岗位可删除");
+        }
+        Long active = applicationMapper.selectCount(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Application>()
+                .eq(Application::getJobId, jobId)
+                .in(Application::getStatus, List.of("PENDING_REVIEW", "AWAIT_STUDENT_CONFIRM", "ACTIVE", "APPEALING")));
+        if (active > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该岗位存在在途报名或生效雇佣，无法删除");
+        }
+        if (job.getDepositAmount() != null && job.getDepositAmount().signum() > 0) {
+            depositService.adjust(userId, job.getEmployerId(), "REFUNDED", job.getDepositAmount(),
+                    "JOB_DELETE_" + jobId, "岗位删除退还保证金：" + job.getJobName());
+        }
+        int rows = jobPositionMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobPosition>()
+                .eq(JobPosition::getId, jobId)
+                .in(JobPosition::getStatus, STATUS_PENDING_REVIEW, STATUS_REJECTED, STATUS_OFFLINE));
+        if (rows == 0) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void audit(Long userId, JobAuditRequest request) {
         doAudit(userId, request.getJobId(), request.getAction(), request.getRejectReason());
     }
@@ -185,8 +275,15 @@ public class JobServiceImpl implements JobService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int batchAudit(Long userId, JobBatchAuditRequest request) {
+        if (request.getJobIds() == null || request.getJobIds().isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "岗位id列表不能为空");
+        }
+        if (request.getJobIds().size() > 100) {
+            throw new BizException(ResultCode.BAD_REQUEST, "单次批量审核最多 100 条");
+        }
+        List<Long> jobIds = request.getJobIds().stream().distinct().toList();
         int count = 0;
-        for (Long jobId : request.getJobIds()) {
+        for (Long jobId : jobIds) {
             doAudit(userId, jobId, request.getAction(), request.getRejectReason());
             count++;
         }
@@ -232,7 +329,7 @@ public class JobServiceImpl implements JobService {
     @Override
     public Page<JobFavoriteVO> myFavorites(Long userId, Long page, Long size) {
         Long studentId = resolveStudentId(userId);
-        Page<JobFavorite> favPage = jobFavoriteMapper.selectPage(new Page<>(page, size),
+        Page<JobFavorite> favPage = jobFavoriteMapper.selectPage(PageUtil.of(page, size),
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobFavorite>()
                         .eq(JobFavorite::getStudentId, studentId)
                         .orderByDesc(JobFavorite::getId));
@@ -268,7 +365,8 @@ public class JobServiceImpl implements JobService {
                 .eq(JobPosition::getId, jobId)
                 .eq(JobPosition::getStatus, STATUS_PENDING_REVIEW)
                 .set(JobPosition::getStatus, targetStatus)
-                .set(JobPosition::getRejectReason, reason));
+                .set(JobPosition::getRejectReason, reason)
+                .setSql("version = COALESCE(version, 0) + 1"));
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "岗位状态已变化，请刷新后重试");
         }
@@ -387,8 +485,12 @@ public class JobServiceImpl implements JobService {
         Set<Long> favorited = favoritedJobIds(userId, userType, jobs);
         Map<Long, String> applyStatus = applyStatusOf(userId, userType, jobs);
 
+        Long employerSelfId = ROLE_EMPLOYER.equals(userType) ? resolveEmployerId(userId) : null;
         return jobs.stream().map(job -> {
             JobVO vo = toBasicVO(job, categoryNames, unitNames);
+            boolean privileged = ROLE_ADMIN.equals(userType)
+                    || (employerSelfId != null && employerSelfId.equals(job.getEmployerId()));
+            hideSensitive(vo, privileged);
             vo.setFavorite(favorited.contains(job.getId()));
             vo.setApplyStatus(applyStatus.get(job.getId()));
             return vo;
@@ -402,6 +504,9 @@ public class JobServiceImpl implements JobService {
         Map<Long, String> applyStatus = applyStatusOf(userId, userType, List.of(job));
 
         JobVO vo = toBasicVO(job, categoryNames, unitNames);
+        boolean privileged = ROLE_ADMIN.equals(userType)
+                || (ROLE_EMPLOYER.equals(userType) && job.getEmployerId().equals(resolveEmployerId(userId)));
+        hideSensitive(vo, privileged);
         vo.setFavorite(favorited.contains(job.getId()));
         vo.setApplyStatus(applyStatus.get(job.getId()));
         return vo;
@@ -514,11 +619,36 @@ public class JobServiceImpl implements JobService {
         }).toList();
     }
 
-    private void applySort(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobPosition> wrapper,
-                           String sortBy, String sortDir) {
+    private void hideSensitive(JobVO vo, boolean privileged) {
+        if (!privileged) {
+            vo.setDepositAmount(null);
+            vo.setRejectReason(null);
+            vo.setVersion(null);
+        }
+    }
+
+    private void ensureNotBlacklisted(String targetType, Long targetId) {
+        Long count = blacklistMapper.selectCount(Wrappers.<WorkBlacklist>lambdaQuery()
+                .eq(WorkBlacklist::getTargetType, targetType)
+                .eq(WorkBlacklist::getTargetId, targetId)
+                .eq(WorkBlacklist::getStatus, "ACTIVE")
+                .and(w -> w.isNull(WorkBlacklist::getReleaseTime).or().gt(WorkBlacklist::getReleaseTime, java.time.LocalDateTime.now())));
+        if (count != null && count > 0) {
+            throw new BizException(ResultCode.FORBIDDEN, "账号已被列入黑名单，暂限制相关操作", 403);
+        }
+    }
+
+    private void releaseSlot(Long jobId) {
+        jobPositionMapper.update(null, new LambdaUpdateWrapper<JobPosition>()
+                .eq(JobPosition::getId, jobId)
+                .gt(JobPosition::getHiredCount, 0)
+                .setSql("hired_count = hired_count - 1"));
+    }
+
+    private void applySort(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<JobPosition> wrapper,                           String sortBy, String sortDir) {
         boolean asc = "asc".equalsIgnoreCase(sortDir);
         if (sortBy == null) {
-            wrapper.orderByDesc(JobPosition::getCreateTime);
+            wrapper.orderByDesc(JobPosition::getCreateTime).orderByDesc(JobPosition::getId);
             return;
         }
         switch (sortBy) {
@@ -536,7 +666,7 @@ public class JobServiceImpl implements JobService {
                     wrapper.orderByDesc(JobPosition::getCreateTime);
                 }
             }
-            default -> wrapper.orderByDesc(JobPosition::getCreateTime);
+            default -> wrapper.orderByDesc(JobPosition::getCreateTime).orderByDesc(JobPosition::getId);
         }
     }
 }

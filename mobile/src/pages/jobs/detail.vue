@@ -125,6 +125,10 @@
     </view>
   </view>
 
+  <view v-else-if="loadError" class="loading-page">
+    <text class="loading-text">{{ loadError }}</text>
+    <view class="retry-btn" @click="loadDetail(jobId)"><text>重新加载</text></view>
+  </view>
   <view v-else class="loading-page">
     <text class="loading-text">加载中...</text>
   </view>
@@ -139,6 +143,7 @@ import { fmtMoney, settleLabel, intensityLabel, appStatus as appStatusLabel } fr
 import { guardPage } from '@/utils/guard'
 
 const job = ref(null)
+const loadError = ref('')
 const applyVisible = ref(false)
 const submitting = ref(false)
 
@@ -189,11 +194,13 @@ onShow(() => {
 })
 
 async function loadDetail(id) {
+  loadError.value = ''
+  if (!id) { loadError.value = '岗位不存在'; return }
   try {
     const res = await getJob(id)
     job.value = res.data
   } catch (e) {
-    /* toast 已抛出 */
+    loadError.value = '岗位加载失败，请重试'
   }
 }
 
@@ -568,4 +575,7 @@ async function submitApply() {
   color: $info;
   font-size: 26rpx;
 }
+</style>
+
+<style scoped>.retry-btn { margin-top: 24rpx; padding: 16rpx 40rpx; border-radius: 999rpx; background: #7B63B8; color: #fff; display: inline-block; }
 </style>

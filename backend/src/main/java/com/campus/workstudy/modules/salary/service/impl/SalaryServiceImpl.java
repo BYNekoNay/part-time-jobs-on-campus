@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.salary.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -281,6 +282,8 @@ public class SalaryServiceImpl implements SalaryService {
         appeal.setStatus(APPEAL_PENDING);
         appeal.setPrevStatus(st.getStatus());
         appealMapper.insert(appeal);
+        messageService.notifyAdmins("SALARY_APPEAL", "新的工资申诉待审核",
+                "学生对工资结算单提出了申诉，请及时处理。", appeal.getId());
         return appeal.getId();
     }
 
@@ -289,11 +292,11 @@ public class SalaryServiceImpl implements SalaryService {
                                          LocalDate start, LocalDate end, Long page, Long size) {
         var wrapper = Wrappers.<WorkSalarySettlement>lambdaQuery();
         applyScope(wrapper, userId, userType);
-        wrapper.ge(start != null, WorkSalarySettlement::getPeriodStart, start)
-                .le(end != null, WorkSalarySettlement::getPeriodEnd, end)
+        wrapper.le(end != null, WorkSalarySettlement::getPeriodStart, end)
+                .ge(start != null, WorkSalarySettlement::getPeriodEnd, start)
                 .eq(StringUtils.hasText(status), WorkSalarySettlement::getStatus, status)
                 .orderByDesc(WorkSalarySettlement::getId);
-        Page<WorkSalarySettlement> paged = settlementMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkSalarySettlement> paged = settlementMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<SalarySettlementVO> records = toVOList(paged.getRecords());
         Page<SalarySettlementVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -318,7 +321,7 @@ public class SalaryServiceImpl implements SalaryService {
         }
         wrapper.eq(StringUtils.hasText(status), WorkSalaryAppeal::getStatus, status)
                 .orderByDesc(WorkSalaryAppeal::getId);
-        Page<WorkSalaryAppeal> paged = appealMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkSalaryAppeal> paged = appealMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<SalaryAppealVO> records = toAppealVOList(paged.getRecords());
         Page<SalaryAppealVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -363,6 +366,8 @@ public class SalaryServiceImpl implements SalaryService {
             messageService.notifyStudent(st.getStudentId(), "SALARY", "工资申诉结果",
                     "《" + jobName + "》工资申诉已通过，单位将按修正后金额" +
                             (STATUS_PAID.equals(prevStatus) ? "补发差额。" : "重新结算。"), st.getId());
+            messageService.notifyEmployer(st.getEmployerId(), "SALARY_APPEAL", "学生工资申诉已通过，请修改重提",
+                    "《" + jobName + "》工资申诉已通过，结算单已返回待提交状态，请修改后重新送审。", st.getId());
         } else {
             // 申诉驳回：按申诉创建时记录的原状态恢复，不再用 confirmStatus 推断
             String restore = STATUS_APPROVED.equals(prevStatus) || STATUS_PAID.equals(prevStatus)
@@ -373,7 +378,48 @@ public class SalaryServiceImpl implements SalaryService {
                     .set(WorkSalarySettlement::getStatus, restore));
             messageService.notifyStudent(st.getStudentId(), "SALARY", "工资申诉结果",
                     "《" + jobName + "》工资申诉已被驳回：" + (request.getAdminRemark() == null ? "无" : request.getAdminRemark()), st.getId());
+            messageService.notifyEmployer(st.getEmployerId(), "SALARY_APPEAL", "学生工资申诉已驳回",
+                    "《" + jobName + "》工资申诉已被驳回，结算单已恢复原状态。", st.getId());
         }
+    }
+
+    @Override
+    public String exportCsv(Long userId, String userType, String status, LocalDate start, LocalDate end) {
+        var wrapper = Wrappers.<WorkSalarySettlement>lambdaQuery();
+        applyScope(wrapper, userId, userType);
+        wrapper.le(end != null, WorkSalarySettlement::getPeriodStart, end)
+                .ge(start != null, WorkSalarySettlement::getPeriodEnd, start)
+                .eq(StringUtils.hasText(status), WorkSalarySettlement::getStatus, status)
+                .orderByDesc(WorkSalarySettlement::getId);
+        List<SalarySettlementVO> rows = toVOList(settlementMapper.selectList(wrapper));
+        StringBuilder sb = new StringBuilder();
+        sb.append("结算单ID,岗位,学生,周期开始,周期结束,工时,单价,应发金额,已发金额,实发金额,状态,发放时间\n");
+        for (SalarySettlementVO r : rows) {
+            sb.append(csv(r.getId())).append(',')
+                    .append(csv(r.getJobName())).append(',')
+                    .append(csv(r.getStudentName())).append(',')
+                    .append(csv(r.getPeriodStart())).append(',')
+                    .append(csv(r.getPeriodEnd())).append(',')
+                    .append(csv(r.getWorkHours())).append(',')
+                    .append(csv(r.getUnitPrice())).append(',')
+                    .append(csv(r.getGrossAmount())).append(',')
+                    .append(csv(r.getPaidAmount())).append(',')
+                    .append(csv(r.getNetAmount())).append(',')
+                    .append(csv(r.getStatus())).append(',')
+                    .append(csv(r.getPayTime())).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String csv(Object value) {
+        if (value == null) {
+            return "";
+        }
+        String s = String.valueOf(value);
+        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
     }
 
     // ===================== 内部方法 =====================
@@ -488,12 +534,14 @@ public class SalaryServiceImpl implements SalaryService {
             vo.setUnitPrice(s.getUnitPrice());
             vo.setGrossAmount(s.getGrossAmount());
             vo.setDeductionAmount(s.getDeductionAmount());
+            vo.setPaidAmount(s.getPaidAmount());
             vo.setNetAmount(s.getNetAmount());
             vo.setDeductionDetail(s.getDeductionDetail());
             vo.setStatus(s.getStatus());
             vo.setVoucherId(s.getVoucherId());
             vo.setConfirmStatus(s.getConfirmStatus());
             vo.setAuditTime(s.getAuditTime());
+            vo.setPayTime(s.getPayTime());
             vo.setCreateTime(s.getCreateTime());
             return vo;
         }).toList();

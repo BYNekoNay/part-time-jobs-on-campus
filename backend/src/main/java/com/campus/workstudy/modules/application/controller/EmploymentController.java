@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,8 +42,9 @@ public class EmploymentController {
     @Operation(summary = "学生申请退出雇佣")
     @RequireRole({"STUDENT"})
     @PostMapping("/{id}/exit")
-    public Result<Void> requestExit(@PathVariable Long id) {
-        employmentService.requestExit(UserContext.userId(), id);
+    public Result<Void> requestExit(@PathVariable Long id, @RequestBody(required = false) java.util.Map<String, String> body) {
+        String reason = body == null ? null : body.get("reason");
+        employmentService.requestExit(UserContext.userId(), id, reason);
         return Result.ok();
     }
 

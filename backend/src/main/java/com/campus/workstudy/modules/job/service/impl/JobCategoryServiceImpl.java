@@ -38,15 +38,23 @@ public class JobCategoryServiceImpl implements JobCategoryService {
 
     @Override
     public JobCategoryVO create(Long userId, JobCategoryRequest request) {
+        String name = request.getCategoryName() == null ? "" : request.getCategoryName().trim();
+        if (name.isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "分类名不能为空");
+        }
         Long exists = jobCategoryMapper.selectCount(Wrappers.<JobCategory>lambdaQuery()
-                .eq(JobCategory::getCategoryName, request.getCategoryName()));
+                .eq(JobCategory::getCategoryName, name));
         if (exists > 0) {
             throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
         }
         JobCategory category = new JobCategory();
-        category.setCategoryName(request.getCategoryName());
+        category.setCategoryName(name);
         category.setSortNo(request.getSortNo());
-        jobCategoryMapper.insert(category);
+        try {
+            jobCategoryMapper.insert(category);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "分类名已存在");
+        }
         return toVO(category);
     }
 

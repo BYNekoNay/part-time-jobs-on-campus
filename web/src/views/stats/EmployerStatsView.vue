@@ -31,7 +31,8 @@
           <div class="ptitle">考勤与服务</div>
           <el-row :gutter="12">
             <el-col :span="12"><mini label="已确认工时(天)" :value="s.workhourConfirmedDays" /></el-col>
-            <el-col :span="12"><mini label="保证金余额(¥)" :value="fmtMoney(s.depositBalance)" /></el-col>
+            <el-col :span="12"><mini label="保证金可用余额(¥)" :value="fmtMoney(s.depositBalance)" /></el-col>
+          <el-col :span="12"><mini label="冻结保证金(¥)" :value="fmtMoney(s.depositFrozenBalance)" /></el-col>
           </el-row>
         </el-card>
       </el-col>

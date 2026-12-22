@@ -41,15 +41,16 @@ public class StatsController {
     }
 
     @Operation(summary = "岗位分类分布")
+    @RequireRole({"ADMIN", "EMPLOYER"})
     @GetMapping("/job-distribution")
     public Result<List<JobDistributionVO>> jobDistribution() {
-        return Result.ok(statsService.jobDistribution());
+        return Result.ok(statsService.jobDistribution(UserContext.userId(), UserContext.userType()));
     }
 
     @Operation(summary = "近N周工资发放趋势")
     @RequireRole({"ADMIN", "EMPLOYER"})
     @GetMapping("/salary-trend")
     public Result<List<SalaryTrendVO>> salaryTrend(@RequestParam(defaultValue = "8") int weeks) {
-        return Result.ok(statsService.salaryTrend(weeks));
+        return Result.ok(statsService.salaryTrend(UserContext.userId(), UserContext.userType(), weeks));
     }
 }

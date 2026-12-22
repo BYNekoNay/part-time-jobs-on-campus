@@ -51,6 +51,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { getMessages, getUnreadCount, readMessage, readAllMessages } from '@/api/message'
 import { fmtTime } from '@/utils/dict'
 import { guardPage } from '@/utils/guard'
+import { getUserInfo } from '@/utils/auth'
 
 const list = ref([])
 const unread = ref(0)
@@ -63,13 +64,34 @@ const emptyText = ref('暂无消息')
 
 const typeIcon = (t) => {
   const map = {
-    APPLICATION: 'paperplane',
-    SALARY: 'wallet',
-    DISPUTE: 'help',
-    EMPLOYMENT: 'flag',
-    SYSTEM: 'notification'
+    APPLICATION: 'paperplane', APPLICATION_REVIEW: 'paperplane', APPLICATION_APPEAL: 'paperplane',
+    SALARY: 'wallet', SALARY_APPEAL: 'wallet', WORKHOUR: 'clock', WORKHOUR_APPEAL: 'clock',
+    ATTENDANCE: 'calendar', LEAVE: 'calendar', DISPUTE: 'help', ARBITRATION: 'medal', REPUTATION: 'medal',
+    EMPLOYMENT: 'flag', EMPLOYMENT_EXIT: 'flag', EMPLOYER_AUDIT: 'shop', JOB: 'list',
+    NOTICE: 'notification', SYSTEM: 'notification'
   }
   return map[t] || 'chat'
+}
+
+function routeOf(msgType) {
+  const role = (getUserInfo() || {}).userType
+  if (msgType === 'NOTICE') return '/pages/notice/list'
+  if (role === 'EMPLOYER') {
+    const map = {
+      APPLICATION: '/pages/employer/applications', APPLICATION_REVIEW: '/pages/employer/applications', APPLICATION_APPEAL: '/pages/employer/applications',
+      SALARY: '/pages/employer/salary', SALARY_APPEAL: '/pages/employer/salary', WORKHOUR: '/pages/employer/workhours',
+      WORKHOUR_APPEAL: '/pages/employer/workhours', EMPLOYMENT: '/pages/employments/list', EMPLOYMENT_EXIT: '/pages/employments/list',
+      DISPUTE: '/pages/dispute/list', EMPLOYER_AUDIT: '/pages/employer/profile'
+    }
+    return map[msgType] || ''
+  }
+  const map = {
+    APPLICATION: '/pages/applications/list', APPLICATION_REVIEW: '/pages/applications/list', APPLICATION_APPEAL: '/pages/applications/list',
+    SALARY: '/pages/salary/list', SALARY_APPEAL: '/pages/salary/list', WORKHOUR: '/pages/workhours/query', WORKHOUR_APPEAL: '/pages/workhours/query',
+    ATTENDANCE: '/pages/attendance/check', LEAVE: '/pages/leave/list', EMPLOYMENT: '/pages/employments/list',
+    EMPLOYMENT_EXIT: '/pages/employments/list', DISPUTE: '/pages/dispute/list', ARBITRATION: '/pages/reputation/index', REPUTATION: '/pages/reputation/index'
+  }
+  return map[msgType] || ''
 }
 
 const typeBg = (t) => {
@@ -130,14 +152,17 @@ function loadMore() {
 }
 
 async function onRead(m) {
-  if (m.isRead) return
-  try {
-    await readMessage(m.id, {}, { silent: true })
-    m.isRead = true
-    unread.value = Math.max(0, unread.value - 1)
-  } catch (e) {
-    /* 静默失败 */
+  if (!m.isRead) {
+    try {
+      await readMessage(m.id, {}, { silent: true })
+      m.isRead = true
+      unread.value = Math.max(0, unread.value - 1)
+    } catch (e) {
+      /* 静默失败 */
+    }
   }
+  const target = routeOf(m.msgType)
+  if (target) uni.navigateTo({ url: target })
 }
 
 function onReadAll() {

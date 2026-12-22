@@ -13,7 +13,7 @@ public interface StatsService {
 
     EmployerStatsVO employerStats(Long userId);
 
-    List<JobDistributionVO> jobDistribution();
+    List<JobDistributionVO> jobDistribution(Long userId, String userType);
 
-    List<SalaryTrendVO> salaryTrend(int weeks);
+    List<SalaryTrendVO> salaryTrend(Long userId, String userType, int weeks);
 }

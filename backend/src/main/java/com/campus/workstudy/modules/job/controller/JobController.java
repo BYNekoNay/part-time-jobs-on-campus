@@ -70,6 +70,14 @@ public class JobController {
         return Result.ok();
     }
 
+    @Operation(summary = "删除岗位（仅待审核/已驳回/已下架且无在途报名）")
+    @RequireRole({"EMPLOYER"})
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id) {
+        jobService.delete(UserContext.userId(), id);
+        return Result.ok();
+    }
+
     @Operation(summary = "审核岗位")
     @RequireRole({"ADMIN"})
     @PostMapping("/{id}/audit")

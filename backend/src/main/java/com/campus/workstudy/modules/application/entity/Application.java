@@ -40,6 +40,7 @@ public class Application {
 
     private LocalDateTime auditTime;
 
+    @Version
     private Integer version;
 
     @TableField(fill = FieldFill.INSERT)

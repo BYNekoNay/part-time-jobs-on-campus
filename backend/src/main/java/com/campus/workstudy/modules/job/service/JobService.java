@@ -22,6 +22,8 @@ public interface JobService {
 
     void offline(Long userId, Long jobId);
 
+    void delete(Long userId, Long jobId);
+
     void audit(Long userId, JobAuditRequest request);
 
     int batchAudit(Long userId, JobBatchAuditRequest request);

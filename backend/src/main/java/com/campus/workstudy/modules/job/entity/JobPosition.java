@@ -59,6 +59,7 @@ public class JobPosition {
 
     private String rejectReason;
 
+    @Version
     private Integer version;
 
     @TableField(fill = FieldFill.INSERT)

@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.dispute.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -214,22 +215,28 @@ public class DisputeServiceImpl implements DisputeService {
             Long employerId = employerOf(dispute);
             BigDecimal frozenAmount = dispute.getFrozenAmount() == null ? BigDecimal.ZERO : dispute.getFrozenAmount();
             if (employerId != null && frozenAmount.signum() > 0) {
-                BigDecimal deduct = BigDecimal.ZERO;
-                if ("DEDUCT".equals(request.getResolution())) {
-                    deduct = request.getDeductAmount() != null ? request.getDeductAmount() : request.getRefundAmount();
-                    if (deduct == null || deduct.signum() <= 0) {
-                        throw new BizException(ResultCode.BAD_REQUEST, "扣款结论必须填写大于 0 的扣款金额");
+                if ("REFUND".equals(request.getResolution())) {
+                    // 退还结论：生成 REFUNDED 流水，将冻结金额退回到可用余额
+                    depositService.adjust(userId, employerId, "REFUNDED", frozenAmount,
+                            "DISPUTE_" + dispute.getId() + "_REFUND", "纠纷结案退还保证金");
+                } else {
+                    BigDecimal deduct = BigDecimal.ZERO;
+                    if ("DEDUCT".equals(request.getResolution())) {
+                        deduct = request.getDeductAmount() != null ? request.getDeductAmount() : request.getRefundAmount();
+                        if (deduct == null || deduct.signum() <= 0) {
+                            throw new BizException(ResultCode.BAD_REQUEST, "扣款结论必须填写大于 0 的扣款金额");
+                        }
+                        if (deduct.compareTo(frozenAmount) > 0) {
+                            throw new BizException(ResultCode.BAD_REQUEST, "扣款金额不能超过冻结金额 " + frozenAmount);
+                        }
+                        depositService.adjust(userId, employerId, "DEDUCTED", deduct,
+                                "DISPUTE_" + dispute.getId() + "_DEDUCT", "纠纷扣款");
                     }
-                    if (deduct.compareTo(frozenAmount) > 0) {
-                        throw new BizException(ResultCode.BAD_REQUEST, "扣款金额不能超过冻结金额 " + frozenAmount);
+                    BigDecimal release = frozenAmount.subtract(deduct);
+                    if (release.signum() > 0) {
+                        depositService.adjust(userId, employerId, "UNFROZEN", release,
+                                "DISPUTE_" + dispute.getId() + "_RELEASE", "纠纷结案解冻");
                     }
-                    depositService.adjust(userId, employerId, "DEDUCTED", deduct,
-                            "DISPUTE_" + dispute.getId() + "_DEDUCT", "纠纷扣款");
-                }
-                BigDecimal release = frozenAmount.subtract(deduct);
-                if (release.signum() > 0) {
-                    depositService.adjust(userId, employerId, "UNFROZEN", release,
-                            "DISPUTE_" + dispute.getId() + "_RELEASE", "纠纷结案解冻");
                 }
             }
         }
@@ -243,14 +250,15 @@ public class DisputeServiceImpl implements DisputeService {
         if (ROLE_STUDENT.equals(userType) || ROLE_EMPLOYER.equals(userType)) {
             // 学生/单位可见其发起的纠纷，以及与其参与雇佣相关的纠纷
             List<Long> ownEmps = employmentIdsByIdentity(userId, userType);
+            List<Long> visibleEmpIds = (ownEmps == null || ownEmps.isEmpty()) ? List.of(-1L) : ownEmps;
             Long selfId = resolveSelfId(userId, userType);
             wrapper.and(w -> w.and(own -> own.eq(WorkDispute::getInitiatorType, userType)
                             .eq(WorkDispute::getInitiatorId, selfId))
-                    .or(empIds -> empIds.in(WorkDispute::getEmploymentId, ownEmps)));
+                    .or(empIds -> empIds.in(WorkDispute::getEmploymentId, visibleEmpIds)));
         }
         wrapper.eq(StringUtils.hasText(status), WorkDispute::getStatus, status)
                 .orderByDesc(WorkDispute::getId);
-        Page<WorkDispute> paged = disputeMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkDispute> paged = disputeMapper.selectPage(PageUtil.of(page, size), wrapper);
         Page<DisputeVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(toVOList(paged.getRecords()));
         return voPage;

@@ -1,5 +1,6 @@
 package com.campus.workstudy.modules.attendance.service.impl;
 
+import com.campus.workstudy.common.util.PageUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -178,11 +179,8 @@ public class WorkhourServiceImpl implements WorkhourService {
         if (rows == 0) {
             throw new BizException(ResultCode.DATA_CONFLICT, "工时状态已变化，请刷新后重试");
         }
-        Employment emp = employmentMapper.selectById(wh.getEmploymentId());
-        if (emp != null) {
-            messageService.notifyEmployer(emp.getEmployerId(), "WORKHOUR", "学生发起工时申诉",
-                    "学生对 " + wh.getPeriodStart() + " 的工时提出申诉，请等待管理员处理。", appeal.getId());
-        }
+        messageService.notifyAdmins("WORKHOUR_APPEAL", "新的工时申诉待审核",
+                "学生对 " + wh.getPeriodStart() + " 的日工时提出申诉，请及时处理。", appeal.getId());
         return appeal.getId();
     }
 
@@ -208,7 +206,7 @@ public class WorkhourServiceImpl implements WorkhourService {
         }
         wrapper.eq(StringUtils.hasText(status), WorkWorkhourAppeal::getStatus, status)
                 .orderByDesc(WorkWorkhourAppeal::getId);
-        Page<WorkWorkhourAppeal> paged = appealMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WorkWorkhourAppeal> paged = appealMapper.selectPage(PageUtil.of(page, size), wrapper);
         List<WorkhourAppealVO> records = toAppealVOList(paged.getRecords());
         Page<WorkhourAppealVO> voPage = new Page<>(paged.getCurrent(), paged.getSize(), paged.getTotal());
         voPage.setRecords(records);
@@ -252,8 +250,15 @@ public class WorkhourServiceImpl implements WorkhourService {
         }
         messageService.notifyStudent(appeal.getStudentId(), "WORKHOUR_APPEAL",
                 "工时申诉已处理",
-                Boolean.TRUE.equals(request.getApproved()) ? "你的工时申诉已通过，工时已修正。" : "你的工时申诉未通过，维持原工时。",
+                Boolean.TRUE.equals(request.getApproved()) ? "你的工时申诉已通过，工时已修正，请等待单位重新确认。" : "你的工时申诉未通过，维持原工时，由单位重新确认。",
                 appeal.getId());
+        if (wh != null) {
+            Employment emp = employmentMapper.selectById(wh.getEmploymentId());
+            if (emp != null) {
+                messageService.notifyEmployer(emp.getEmployerId(), "WORKHOUR_APPEAL", "工时申诉已处理，请重新确认",
+                        "学生 " + wh.getPeriodStart() + " 的工时申诉已处理，记录已回到待确认状态，请重新确认工时。", wh.getId());
+            }
+        }
     }
 
     // ===================== 内部方法 =====================
@@ -348,7 +353,7 @@ public class WorkhourServiceImpl implements WorkhourService {
         }
         int total = filtered.size();
         int pageIndex = Math.max(1, page.intValue());
-        int pageSize = Math.max(1, size.intValue());
+        int pageSize = (int) Math.min(100L, Math.max(1, size == null ? 10 : size.intValue()));
         int from = (pageIndex - 1) * pageSize;
         int to = Math.min(total, from + pageSize);
         List<WorkWorkhour> sub = from >= total ? List.of() : filtered.subList(from, to);
@@ -397,6 +402,16 @@ public class WorkhourServiceImpl implements WorkhourService {
                 JobPosition job = jobMap.get(employment.getJobId());
                 if (job != null) {
                     vo.setJobName(job.getJobName());
+                    vo.setSettlementType(job.getSettlementType());
+                    BigDecimal price = employment.getSalaryStandard() == null ? BigDecimal.ZERO : employment.getSalaryStandard();
+                    if ("PER_SHIFT".equals(job.getSettlementType())) {
+                        long days = rows.stream().filter(x -> x.getEmploymentId().equals(r.getEmploymentId())
+                                && x.getWorkHours() != null && x.getWorkHours().signum() > 0).count();
+                        vo.setEstimatedAmount(price.multiply(BigDecimal.valueOf(Math.max(1, days))).setScale(2, java.math.RoundingMode.HALF_UP));
+                    } else {
+                        BigDecimal hours = r.getWorkHours() == null ? BigDecimal.ZERO : r.getWorkHours();
+                        vo.setEstimatedAmount(price.multiply(hours).setScale(2, java.math.RoundingMode.HALF_UP));
+                    }
                 }
             }
             return vo;
